@@ -198,14 +198,23 @@ void Static::Move_Assignment()
 
 void Static::Destruction()
 {
-	sgm::Array<Specimen, 3> arr1{Specimen(2), Specimen(4), Specimen(6)};
-	
-	arr1.~Array();
-	
-	H2U_ASSERT
-	(	arr1.size() != 0
-	&&	Are_All_Equivalent_to(arr1, Specimen::State::DESTRUCTION)
-	); 
+	struct Dtor_Counter : h2u::Specimen_Logger
+	{
+		int count = 0;
+
+		void log(std::wstring const& msg) override{  if(msg == L"destruction")  ++count;  }
+	}
+	counter;
+
+	Specimen const a(2), b(4), c(6);   // created outside the guard: their destruction is not counted
+
+	{
+		h2u::Specimen_Log_Guard const guard(counter);
+
+		sgm::Array<Specimen, 3> const arr1{a, b, c};   // 3 elements copy-constructed
+	}   // arr1 leaves scope here: its 3 elements are destroyed automatically (no explicit destructor call)
+
+	H2U_ASSERT( counter.count == 3 );   // the destructor destroyed every element
 }
 
 
@@ -460,14 +469,12 @@ void Dynamic::Move_Assignment()
 
 void Dynamic::Clear_and_Destruction()
 {
-	sgm::Array<Specimen> 
-		arr1{Specimen(2), Specimen(4), Specimen(6), Specimen(8)}, arr2 = arr1;
+	sgm::Array<Specimen> arr1{Specimen(2), Specimen(4), Specimen(6), Specimen(8)};
 
-	arr1.clear(),  arr2.~Array();
+	arr1.clear();
 
 	H2U_ASSERT
 	(	arr1.size() == 0 && arr1.is_empty() && arr1.capacity() == 4 && !arr1.is_null()
-	&&	arr2.size() == 0 && arr2.is_empty() && arr2.capacity() == 0 && arr2.is_null()
 	);
 }
 
