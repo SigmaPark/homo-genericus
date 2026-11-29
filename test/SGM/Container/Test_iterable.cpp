@@ -156,6 +156,14 @@ static void Move_iterator_Std_Container_Test()
 		&&	h2u::Are_All_Equivalent_to(src, Specimen::State::MOVE_AWAY)
 		);
 	}
+
+	using move_cvitr_t = sgm::Move_iterator< std::vector<Specimen>::const_iterator >;
+
+	H2U_ASSERT
+	(	sgm::is_Same< decltype(*sgm::Mock<move_cvitr_t const&>()), Specimen const&& >::value
+	&&	sgm::is_Same< std::iterator_traits<move_cvitr_t>::reference, Specimen const&& >::value
+	&&	sgm::is_Same< decltype(*sgm::Mock<move_vitr_t const&>()), Specimen&& >::value
+	);
 }
 //========//========//========//========//=======#//========//========//========//========//=======#
 
