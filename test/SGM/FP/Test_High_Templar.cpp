@@ -8,6 +8,7 @@
 #include "SGM/FP/High_Templar.hpp"
 #include "Test_High_Templar.hpp"
 #include <forward_list>
+#include <memory>
 #include <vector>
 
 
@@ -658,6 +659,34 @@ static void Construct_Move_Test()
 
 	H2U_ASSERT(counter.copies == 0);
 
+	{
+		std::vector<Specimen> src{Specimen(4), Specimen(5)};
+
+		::Specimen_Copy_Counter counter2;
+		h2u::Specimen_Log_Guard const guard(counter2);
+
+		auto const morphed
+		=	sgm::Morph( sgm::Move(src), [](Specimen& s)-> Specimen&{  return s;  } )
+			.	construct< std::vector<Specimen> >();
+
+		H2U_ASSERT
+		(	Are_Equivalent_Ranges( morphed, std::initializer_list<int>{4, 5} )
+		&&	counter2.copies == 0
+		);
+	}
+	{
+		std::vector< std::unique_ptr<int> > src;
+
+		src.push_back( std::make_unique<int>(1) ),  src.push_back( std::make_unique<int>(2) );
+
+		auto const filtered
+		=	sgm::Filter
+			(	sgm::Move(src), [](std::unique_ptr<int> const& p)-> bool{  return *p == 2;  }
+			)
+			.	construct<  std::vector< std::unique_ptr<int> >  >();
+
+		H2U_ASSERT(filtered.size() == 1 && *filtered.front() == 2);
+	}
 	{
 		auto const filtered
 		=	sgm::Filter(borrowed, is_odd_f).construct< std::vector<Specimen> >();

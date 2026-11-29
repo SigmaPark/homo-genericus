@@ -561,6 +561,8 @@ private:
 
 	using _func_t = Referenceless_t<FUNC>;
 
+	using _rv_self_t = Selective_t< is_Reference<RG>::value, Morph_Range const&, Morph_Range&& >;
+
 
 public:
 	using iterator = Morph_iterator<_xitr_t, _func_t>;
@@ -594,9 +596,17 @@ public:
 
 
 	template<class CON, class...ARGS>
-	auto construct(ARGS&&...args) const
+	auto construct(ARGS&&...args) const&
 	noexcept(  noexcept( iterable_cast<CON>(Mock<Morph_Range const&>(), Mock<ARGS&&>()...) )  )
 	->	CON{  return iterable_cast<CON>( *this, Forward<ARGS>(args)... );  }
+
+	template<class CON, class...ARGS>
+	auto construct(ARGS&&...args) &&
+	noexcept(  noexcept( iterable_cast<CON>(Mock<_rv_self_t>(), Mock<ARGS&&>()...) )  )
+	->	CON
+	{
+		return iterable_cast<CON>( static_cast<_rv_self_t>(*this), Forward<ARGS>(args)... );
+	}
 
 
 	template<class EVAL_FLAG = None, class ALC = _Default_Array_Allocator_t<value_type> >
@@ -762,6 +772,8 @@ private:
 	template<class XITR>
 	using _cfilter_itr_func_t = _Filter_itr_Func<RG, FUNC const, XITR>;
 
+	using _rv_self_t = Selective_t< is_Reference<RG>::value, Filter_Range const&, Filter_Range&& >;
+
 
 public:
 	using iterator = Filter_iterator< _xitr_t, _filter_itr_func_t<_xitr_t> >;
@@ -803,9 +815,17 @@ public:
 
 
 	template<class CON, class...ARGS>
-	auto construct(ARGS&&...args) const
+	auto construct(ARGS&&...args) const&
 	noexcept(  noexcept( iterable_cast<CON>(Mock<Filter_Range const&>(), Mock<ARGS&&>()...) )  )
 	->	CON{  return iterable_cast<CON>( *this, Forward<ARGS>(args)... );  }
+
+	template<class CON, class...ARGS>
+	auto construct(ARGS&&...args) &&
+	noexcept(  noexcept( iterable_cast<CON>(Mock<_rv_self_t>(), Mock<ARGS&&>()...) )  )
+	->	CON
+	{
+		return iterable_cast<CON>( static_cast<_rv_self_t>(*this), Forward<ARGS>(args)... );
+	}
 
 
 	template< class ALC = _Default_Array_Allocator_t<value_type> >
