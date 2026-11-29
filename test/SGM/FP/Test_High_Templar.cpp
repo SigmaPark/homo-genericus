@@ -734,6 +734,24 @@ static void Plait_Value_Component_Test()
 		H2U_ASSERT( fams.size() == 3 && *std::get<1>(fams[1]) == 1 );
 	}
 }
+
+
+static void Plait_Value_Type_Test()
+{
+	std::vector<int> ints{1, 2, 3};
+	std::vector<Specimen> specimens{Specimen(4), Specimen(5), Specimen(6)};
+
+	auto plait = sgm::Plait(ints, specimens);
+
+	using plait_t = decltype(plait);
+	using value_t = sgm::Family<int, Specimen>;
+
+	H2U_ASSERT
+	(	sgm::is_Same<plait_t::value_type, value_t>::value
+	&&	sgm::is_Same< std::iterator_traits<plait_t::iterator>::value_type, value_t >::value
+	&&	sgm::is_Same< std::iterator_traits<plait_t::const_iterator>::value_type, value_t >::value
+	);
+}
 //========//========//========//========//=======#//========//========//========//========//=======#
 
 
@@ -754,4 +772,5 @@ H2U_HOW2USE_TESTS(sgm::test::Test_, High_Templar, /**/)
 ,	::Filter_Const_Function_Test
 ,	::Construct_Move_Test
 ,	::Plait_Value_Component_Test
+,	::Plait_Value_Type_Test
 };
