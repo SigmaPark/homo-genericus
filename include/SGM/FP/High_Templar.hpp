@@ -1129,6 +1129,21 @@ namespace sgm
 		}
 
 
+		template<size_t N, class FAM0, class FAM1>
+		static auto Nearest_Diff(FAM0 const& fam0, FAM1 const& fam1)
+		->	Enable_if_t<N == 1, ptrdiff_t>{  return std::get<0>(fam0) - std::get<0>(fam1);  }
+
+		template<size_t N, class FAM0, class FAM1>
+		static auto Nearest_Diff(FAM0 const& fam0, FAM1 const& fam1)
+		->	Enable_if_t<N != 1, ptrdiff_t>
+		{
+			ptrdiff_t const d0 = std::get<N-1>(fam0) - std::get<N-1>(fam1);
+			ptrdiff_t const d1 = Nearest_Diff<N-1>(fam0, fam1);
+
+			return (d0 < 0 ? -d0 : d0) < (d1 < 0 ? -d1 : d1)  ?  d0  :  d1;
+		}
+
+
 		template<class RG, class...RGS>
 		static auto Range_Size(Family<RGS...> const& rg_fam)
 		->	Enable_if_t< is_None<RG>::value, size_t >
@@ -1457,8 +1472,13 @@ public:
 
 
 	template<class _ITR_FAM, bool M>
-	auto operator-(Plait_iterator<_ITR_FAM, M, 3> const itr) const
-	->	ptrdiff_t{  return std::get<0>(_Lv1_t::_itr_fam) - std::get<0>(itr._itr_fam);  }
+	auto operator-(Plait_iterator<_ITR_FAM, M, 3> const itr) const-> ptrdiff_t
+	{
+		return 
+		_ht_Plait_detail::Nearest_Diff<_Lv1_t::NUMBER_OF_ITERATORS>
+		(	_Lv1_t::_itr_fam, itr._itr_fam
+		);
+	}
 
 
 	template<class _ITR_FAM, bool M>
