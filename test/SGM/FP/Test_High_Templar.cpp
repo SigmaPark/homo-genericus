@@ -596,6 +596,32 @@ static void Plait_Copy_Test()
 
 	H2U_ASSERT( std::get<0>(*single2.begin()) == 1 && single2.size() == 3 );
 }
+
+
+static void Filter_Const_Function_Test()
+{
+	std::vector<int> const values{1, 2, 3, 4, 5};
+
+	auto const filter = sgm::Filter( values, [](int x)-> bool{  return x % 2 == 1;  } );
+
+	int sum = 0, rsum = 0;
+
+	for(int const x : filter)
+	{
+		sum += x;
+	}
+
+	for(auto itr = filter.rbegin();  itr != filter.rend();  ++itr)
+	{
+		rsum = 10*rsum + *itr;
+	}
+
+	auto const vec
+	=	sgm::Filter( values, [](int x)-> bool{  return x % 2 == 1;  } )
+		.	construct< std::vector<int> >();
+
+	H2U_ASSERT(  sum == 9 && rsum == 531 && vec == std::vector<int>{1, 3, 5}  );
+}
 //========//========//========//========//=======#//========//========//========//========//=======#
 
 
@@ -613,4 +639,5 @@ H2U_HOW2USE_TESTS(sgm::test::Test_, High_Templar, /**/)
 ,	::Plait_Constness_Test
 ,	::Plait_Random_Access_Test
 ,	::Plait_Copy_Test
+,	::Filter_Const_Function_Test
 };

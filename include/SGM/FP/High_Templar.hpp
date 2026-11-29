@@ -759,12 +759,15 @@ private:
 	template<class XITR>
 	using _filter_itr_func_t = _Filter_itr_Func<RG, FUNC, XITR>;
 
+	template<class XITR>
+	using _cfilter_itr_func_t = _Filter_itr_Func<RG, FUNC const, XITR>;
+
 
 public:
 	using iterator = Filter_iterator< _xitr_t, _filter_itr_func_t<_xitr_t> >;
-	using const_iterator = Filter_iterator< _cxitr_t, _filter_itr_func_t<_cxitr_t> >;
+	using const_iterator = Filter_iterator< _cxitr_t, _cfilter_itr_func_t<_cxitr_t> >;
 	using reverse_iterator = Filter_iterator< _rxitr_t, _filter_itr_func_t<_rxitr_t> >;
-	using const_reverse_iterator = Filter_iterator< _crxitr_t, _filter_itr_func_t<_crxitr_t> >;
+	using const_reverse_iterator = Filter_iterator< _crxitr_t, _cfilter_itr_func_t<_crxitr_t> >;
 
 	using value_type = Decay_t< decltype(*Mock<_xitr_t>()) >;
 
@@ -827,13 +830,19 @@ private:
 	FUNC _fn;
 
 
-	template<  class ME, class itr_t = Decay_t< decltype( End(Mock<ME>()._rg) ) >  >
+	template
+	<	class ME, class itr_t = Decay_t< decltype( End(Mock<ME>()._rg) ) >
+	,	class fn_t = Selective_t< is_Const<ME>::value, FUNC const, FUNC >
+	>
 	static auto _fitr_func(ME* p) noexcept
-	->	_filter_itr_func_t<itr_t>{  return {&p->_fn, End(p->_rg)};  }
+	->	_Filter_itr_Func<RG, fn_t, itr_t>{  return {&p->_fn, End(p->_rg)};  }
 
-	template<  class ME, class itr_t = Decay_t< decltype( rEnd(Mock<ME>()._rg) ) >  >
+	template
+	<	class ME, class itr_t = Decay_t< decltype( rEnd(Mock<ME>()._rg) ) >
+	,	class fn_t = Selective_t< is_Const<ME>::value, FUNC const, FUNC >
+	>
 	static auto _fritr_func(ME* p) noexcept
-	->	_filter_itr_func_t<itr_t>{  return {&p->_fn, rEnd(p->_rg)};  }
+	->	_Filter_itr_Func<RG, fn_t, itr_t>{  return {&p->_fn, rEnd(p->_rg)};  }
 };
 //--------//--------//--------//--------//-------#//--------//--------//--------//--------//-------#
 
