@@ -88,7 +88,7 @@ public:
 
 	Count_iterator(T const number = std::numeric_limits<T>::max()) noexcept : _number(number){}
 
-	auto operator*() const noexcept-> T const&{  return _number;  }
+	auto operator*() const noexcept-> T{  return _number;  }
 
 	auto operator++(int) noexcept-> _itr_t
 	{  
@@ -125,7 +125,7 @@ public:
 	auto operator--() noexcept-> _itr_t&{  return *this -= 1;  }
 
 	auto operator[](ptrdiff_t const diff) const noexcept
-	->	T const&{  return *( *this + diff );  }
+	->	T{  return *( *this + diff );  }
 
 
 	auto operator==(_itr_t const itr) const noexcept-> bool{  return **this == *itr;  }
@@ -205,7 +205,7 @@ namespace std
 		using value_type = T;
 		using difference_type = ptrdiff_t;
 		using pointer = T const*;
-		using reference = T const&;
+		using reference = T;
 	};
 
 }
