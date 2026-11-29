@@ -6,6 +6,7 @@
 
 #include "SGM/Utility/Family.hpp"
 #include "Test_Family.hpp"
+#include <memory>
 
 
 using h2u::Specimen;
@@ -431,6 +432,12 @@ static void Forwarding_Constructor()
 	}
 
 	H2U_ASSERT(counter.copies == 0);
+
+	{
+		sgm::Family< int, std::unique_ptr<int> > const fam( 1, std::make_unique<int>(2) );
+
+		H2U_ASSERT( std::get<0>(fam) == 1 && *std::get<1>(fam) == 2 );
+	}
 }
 
 
