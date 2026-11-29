@@ -566,6 +566,36 @@ static void Plait_Random_Access_Test()
 
 	H2U_ASSERT(  std::get<0>( sgm::Plait(sgm::Countable<int>(4), ints).begin()[2] ) == 2  );
 }
+
+
+static void Plait_Copy_Test()
+{
+	std::vector<int> ints{1, 2, 3};
+	std::vector<Specimen> specimens{Specimen(4), Specimen(5), Specimen(6)};
+
+	auto plait = sgm::Plait(ints, specimens);
+	auto cplait = sgm::cPlait(ints, specimens);
+	auto const const_plait = sgm::Plait(ints, specimens);
+	auto owning_plait = sgm::Plait( ints, std::vector<Specimen>(specimens) );
+
+	auto plait2 = plait;
+	auto cplait2 = cplait;
+	auto const_plait2 = const_plait;
+	auto owning_plait2 = owning_plait;
+
+	std::get<1>( *owning_plait.begin() ) = Specimen(-4);
+
+	H2U_ASSERT
+	(	Are_Equivalent_Ranges(plait2, plait) && Are_Equivalent_Ranges(cplait2, cplait)
+	&&	Are_Equivalent_Ranges(const_plait2, const_plait)
+	&&	std::get<1>( *owning_plait2.begin() ) == Specimen(4)
+	);
+
+	auto single = sgm::Plait(ints);
+	auto single2 = single;
+
+	H2U_ASSERT( std::get<0>(*single2.begin()) == 1 && single2.size() == 3 );
+}
 //========//========//========//========//=======#//========//========//========//========//=======#
 
 
@@ -582,4 +612,5 @@ H2U_HOW2USE_TESTS(sgm::test::Test_, High_Templar, /**/)
 ,	::Plait_Length_Mismatch_Test
 ,	::Plait_Constness_Test
 ,	::Plait_Random_Access_Test
+,	::Plait_Copy_Test
 };

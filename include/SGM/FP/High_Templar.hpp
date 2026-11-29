@@ -1576,7 +1576,14 @@ public:
 	using value_type = Decay_t< decltype(*Mock<const_iterator>()) >;
 
 
-	template<class...RGS_>
+	template
+	<	class...RGS_
+	,	class 
+		=	Enable_if_t
+			<	sizeof...(RGS_) == sizeof...(RGS) 
+			&&	!is_inherited< cPlait_Range, Decay_t< First_t<RGS_...> > >::value
+			>
+	>
 	cPlait_Range(RGS_&&...rgs) noexcept(Aleph_Check<RGS_&&...>::value)
 	:	_rg_fam( Forward<RGS_>(rgs)... )
 	{
@@ -1656,7 +1663,14 @@ public:
 	=	typename _ht_Plait_detail::Boundary< Family<RGS...>, true, false, true >::res_t;
 
 
-	template<class...RGS_>
+	template
+	<	class...RGS_
+	,	class 
+		=	Enable_if_t
+			<	sizeof...(RGS_) == sizeof...(RGS) 
+			&&	!is_inherited< _cplt_rg_t, Decay_t< First_t<RGS_...> > >::value
+			>
+	>
 	Plait_Range(RGS_&&...rgs) noexcept(Aleph_Check<RGS_&&...>::value)
 	:	_cplt_rg_t( Forward<RGS_>(rgs)... ){}
 
