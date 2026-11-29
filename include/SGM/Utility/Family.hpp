@@ -270,7 +270,7 @@ public:
 	constexpr Family() = default;
 
 	constexpr Family(T t, TYPES...types)
-	:	_upper_t( static_cast<TYPES>(types)... ), _fv( Forward<T>(t) ){}
+	:	_upper_t( Forward<TYPES>(types)... ), _fv( Forward<T>(t) ){}
 
 
 	Family(Family const& fam) 

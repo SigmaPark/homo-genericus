@@ -8,6 +8,7 @@
 #include "SGM/FP/High_Templar.hpp"
 #include "Test_High_Templar.hpp"
 #include <forward_list>
+#include <memory>
 #include <vector>
 
 
@@ -38,6 +39,21 @@ public:
 
 private:
 	int* _pcount;
+};
+
+
+class Specimen_Copy_Counter : public h2u::Specimen_Logger
+{
+public:
+	int copies = 0;
+
+	void log(std::wstring const& log_message) override
+	{
+		if(log_message == L"copy_construction" || log_message == L"copy_assignment")
+		{
+			++copies;
+		}
+	}
 };
 //--------//--------//--------//--------//-------#//--------//--------//--------//--------//-------#
 
@@ -373,6 +389,394 @@ static void Construct_Test()
 		H2U_ASSERT( Are_Equivalent_Ranges(plait_vec, answer) );
 	}
 }
+//--------//--------//--------//--------//-------#//--------//--------//--------//--------//-------#
+
+
+static void Iterator_Reference_Test()
+{
+	auto triple_f = [](int x)-> Specimen{  return 3*x;  };
+	auto is_odd_f = [](Specimen const& s)-> bool{  return s.value() % 2 == 1;  };
+
+	std::vector<int> const inputs{1, 2, 3};
+	std::vector<Specimen> const specimens{Specimen(4), Specimen(5), Specimen(6)};
+
+	auto const morph = sgm::Morph(inputs, triple_f);
+	auto const filter = sgm::Filter( sgm::Morph(inputs, triple_f), is_odd_f );
+	auto const plait = sgm::Plait(inputs, specimens);
+
+	using morph_itr_t = decltype(morph.begin());
+	using filter_itr_t = decltype(filter.begin());
+	using plait_itr_t = decltype(plait.begin());
+
+	{
+		std::reverse_iterator<morph_itr_t> const ritr( morph.end() );
+
+		H2U_ASSERT(*ritr == Specimen(9));
+	}
+	{
+		std::reverse_iterator<plait_itr_t> const ritr( plait.end() );
+
+		auto const fam = *ritr;
+
+		H2U_ASSERT( std::get<0>(fam) == 3 && std::get<1>(fam) == Specimen(6) );
+	}
+
+	H2U_ASSERT
+	(	sgm::is_Same< std::iterator_traits<morph_itr_t>::reference, Specimen >::value
+	&&	sgm::is_Same< std::iterator_traits<filter_itr_t>::reference, Specimen >::value
+	&&	sgm::is_Same
+		<	std::iterator_traits<plait_itr_t>::reference, decltype(*plait.begin())
+		>::	value
+	);
+}
+
+
+static void Count_iterator_Value_Test()
+{
+	using count_itr_t = sgm::Countable<int>::iterator;
+
+	std::vector<int> const values{10, 20, 30, 40};
+
+	{
+		auto const itr = sgm::Countable<int>(5).begin();
+		auto&& n = itr[3];
+
+		H2U_ASSERT(n == 3);
+	}
+	{
+		auto const plait = sgm::Plait(sgm::Countable<std::size_t>(4), values);
+		auto itr = ++plait.begin();
+		auto const fam = *itr++;
+
+		H2U_ASSERT( std::get<0>(fam) == 1 && std::get<1>(fam) == 20 );
+	}
+	{
+		auto itr = sgm::Countable<int>(5).begin();
+		auto&& n = *itr;
+
+		++itr;
+
+		H2U_ASSERT(n == 0);
+	}
+	{
+		auto const plait = sgm::Plait(sgm::Countable<std::size_t>(4), values);
+		auto itr = plait.begin();
+		auto const fam = *itr;
+
+		++itr;
+
+		H2U_ASSERT( std::get<0>(fam) == 0 && std::get<1>(fam) == 10 );
+	}
+
+	H2U_ASSERT
+	(	sgm::is_Same< decltype(*sgm::Mock<count_itr_t const&>()), int >::value
+	&&	sgm::is_Same< decltype(sgm::Mock<count_itr_t const&>()[0]), int >::value
+	&&	sgm::is_Same< std::iterator_traits<count_itr_t>::reference, int >::value
+	);
+}
+
+
+static void Plait_Length_Mismatch_Test()
+{
+#ifdef NDEBUG
+	std::vector<int> const longer{1, 2, 3, 4, 5}, shorter{10, 20, 30};
+
+	{
+		int count = 0, sum = 0;
+
+		for( auto&& [x, y] : sgm::Plait(longer, shorter) )
+		{
+			++count,  sum += x + y;
+		}
+
+		H2U_ASSERT(count == 3 && sum == 66);
+	}
+	{
+		int count = 0, sum = 0;
+
+		for( auto&& [x, y] : sgm::Plait(shorter, longer) )
+		{
+			++count,  sum += x + y;
+		}
+
+		H2U_ASSERT(count == 3 && sum == 66);
+	}
+	{
+		auto const plait = sgm::Plait(longer, shorter);
+
+		H2U_ASSERT(plait.end() - plait.begin() == 3 && plait.begin() - plait.end() == -3);
+	}
+
+	using fam_vec_t = std::vector< sgm::Family<int, int> >;
+
+	H2U_ASSERT
+	(	sgm::Plait(longer, shorter).construct<fam_vec_t>().size() == 3
+	&&	sgm::Plait(shorter, longer).construct<fam_vec_t>().size() == 3
+	);
+#endif
+}
+
+
+static void Plait_Constness_Test()
+{
+	using sgm::Family;
+
+	auto make_f = [](int x)-> Specimen{  return x;  };
+
+	std::vector<int> ints{1, 2, 3};
+	std::vector<Specimen> specimens{Specimen(4), Specimen(5), Specimen(6)};
+
+	auto const cplait = sgm::cPlait(ints, specimens);
+	auto const plait = sgm::Plait(ints, specimens);
+	auto mplait = sgm::Plait(ints, specimens);
+
+	auto const value_plait 
+	=	sgm::cPlait( ints, sgm::Morph(sgm::Countable<int>(3), make_f), sgm::Countable<int>(3) );
+
+	using int_citr_t = std::vector<int>::const_iterator;
+	using specimen_citr_t = std::vector<Specimen>::const_iterator;
+	using citr_fam_t = Family<int_citr_t, specimen_citr_t>;
+
+	H2U_ASSERT
+	(	sgm::is_Same<decltype(cplait.begin()._itr_fam), citr_fam_t>::value
+	&&	sgm::is_Same<decltype(plait.begin()._itr_fam), citr_fam_t>::value
+	&&	sgm::is_Same<decltype(mplait.cbegin()._itr_fam), citr_fam_t>::value
+	);
+
+	H2U_ASSERT
+	(	sgm::is_Same< decltype(*cplait.begin()), Family<int const&, Specimen const&> >::value
+	&&	sgm::is_Same< decltype(*plait.begin()), Family<int const&, Specimen const&> >::value
+	&&	sgm::is_Same< decltype(*mplait.cbegin()), Family<int const&, Specimen const&> >::value
+	&&	sgm::is_Same< decltype(*mplait.begin()), Family<int&, Specimen&> >::value
+	);
+
+	H2U_ASSERT
+	(	sgm::is_Same< decltype(*value_plait.begin()), Family<int const&, Specimen, int> >::value
+	);
+}
+
+
+static void Plait_Random_Access_Test()
+{
+	std::vector<int> const ints{1, 2, 3, 4};
+	std::vector<Specimen> const specimens{Specimen(5), Specimen(6), Specimen(7), Specimen(8)};
+
+	auto const plait = sgm::Plait(ints, specimens);
+	auto const itr = plait.begin();
+	auto const last = plait.end() - 1;
+
+	H2U_ASSERT
+	(	std::get<0>( *(itr + 2) ) == 3 && std::get<1>( *(itr + 2) ) == Specimen(7)
+	&&	std::get<0>(itr[3]) == 4 && std::get<1>(itr[3]) == Specimen(8)
+	&&	std::get<0>( *std::next(itr, 1) ) == 2
+	&&	std::get<0>(*last) == 4 && last - itr == 3
+	);
+
+	{
+		auto itr2 = itr;
+
+		itr2 += 3,  itr2 -= 1;
+
+		H2U_ASSERT( std::get<0>(*itr2) == 3 && std::get<1>(*itr2) == Specimen(7) );
+	}
+
+	H2U_ASSERT(  std::get<0>( sgm::Plait(sgm::Countable<int>(4), ints).begin()[2] ) == 2  );
+}
+
+
+static void Plait_Copy_Test()
+{
+	std::vector<int> ints{1, 2, 3};
+	std::vector<Specimen> specimens{Specimen(4), Specimen(5), Specimen(6)};
+
+	auto plait = sgm::Plait(ints, specimens);
+	auto cplait = sgm::cPlait(ints, specimens);
+	auto const const_plait = sgm::Plait(ints, specimens);
+	auto owning_plait = sgm::Plait( ints, std::vector<Specimen>(specimens) );
+
+	auto plait2 = plait;
+	auto cplait2 = cplait;
+	auto const_plait2 = const_plait;
+	auto owning_plait2 = owning_plait;
+
+	std::get<1>( *owning_plait.begin() ) = Specimen(-4);
+
+	H2U_ASSERT
+	(	Are_Equivalent_Ranges(plait2, plait) && Are_Equivalent_Ranges(cplait2, cplait)
+	&&	Are_Equivalent_Ranges(const_plait2, const_plait)
+	&&	std::get<1>( *owning_plait2.begin() ) == Specimen(4)
+	);
+
+	auto single = sgm::Plait(ints);
+	auto single2 = single;
+
+	H2U_ASSERT( std::get<0>(*single2.begin()) == 1 && single2.size() == 3 );
+}
+
+
+static void Filter_Const_Function_Test()
+{
+	std::vector<int> const values{1, 2, 3, 4, 5};
+
+	auto const filter = sgm::Filter( values, [](int x)-> bool{  return x % 2 == 1;  } );
+
+	int sum = 0, rsum = 0;
+
+	for(int const x : filter)
+	{
+		sum += x;
+	}
+
+	for(auto itr = filter.rbegin();  itr != filter.rend();  ++itr)
+	{
+		rsum = 10*rsum + *itr;
+	}
+
+	auto const vec
+	=	sgm::Filter( values, [](int x)-> bool{  return x % 2 == 1;  } )
+		.	construct< std::vector<int> >();
+
+	H2U_ASSERT(  sum == 9 && rsum == 531 && vec == std::vector<int>{1, 3, 5}  );
+}
+
+
+static void Construct_Move_Test()
+{
+	auto is_odd_f = [](Specimen const& s)-> bool{  return s.value() % 2 == 1;  };
+
+	std::vector<Specimen> owned{Specimen(1), Specimen(2), Specimen(3)}, borrowed = owned;
+
+	::Specimen_Copy_Counter counter;
+
+	{
+		h2u::Specimen_Log_Guard const guard(counter);
+
+		auto const filtered
+		=	sgm::Filter( sgm::Move(owned), is_odd_f ).construct< std::vector<Specimen> >();
+
+		H2U_ASSERT(  Are_Equivalent_Ranges( filtered, std::initializer_list<int>{1, 3} )  );
+	}
+
+	H2U_ASSERT(counter.copies == 0);
+
+	{
+		std::vector<Specimen> src{Specimen(4), Specimen(5)};
+
+		::Specimen_Copy_Counter counter2;
+		h2u::Specimen_Log_Guard const guard(counter2);
+
+		auto const morphed
+		=	sgm::Morph( sgm::Move(src), [](Specimen& s)-> Specimen&{  return s;  } )
+			.	construct< std::vector<Specimen> >();
+
+		H2U_ASSERT
+		(	Are_Equivalent_Ranges( morphed, std::initializer_list<int>{4, 5} )
+		&&	counter2.copies == 0
+		);
+	}
+	{
+		std::vector< std::unique_ptr<int> > src;
+
+		src.push_back( std::make_unique<int>(1) ),  src.push_back( std::make_unique<int>(2) );
+
+		auto const filtered
+		=	sgm::Filter
+			(	sgm::Move(src), [](std::unique_ptr<int> const& p)-> bool{  return *p == 2;  }
+			)
+			.	construct<  std::vector< std::unique_ptr<int> >  >();
+
+		H2U_ASSERT(filtered.size() == 1 && *filtered.front() == 2);
+	}
+	{
+		auto const filtered
+		=	sgm::Filter(borrowed, is_odd_f).construct< std::vector<Specimen> >();
+
+		H2U_ASSERT
+		(	Are_Equivalent_Ranges( filtered, std::initializer_list<int>{1, 3} )
+		&&	Are_Equivalent_Ranges( borrowed, std::initializer_list<int>{1, 2, 3} )
+		&&	h2u::Are_All_True
+			(	borrowed
+			,	[](Specimen const& s)-> bool{  return s != Specimen::State::MOVE_AWAY;  }
+			)
+		);
+	}
+}
+
+
+static void Plait_Value_Component_Test()
+{
+	auto make_f = [](int x)-> Specimen{  return x;  };
+	auto make_ptr_f = [](int x)-> std::unique_ptr<int>{  return std::make_unique<int>(x);  };
+
+	std::vector<int> const ints{1, 2, 3};
+
+	::Specimen_Copy_Counter counter;
+
+	{
+		h2u::Specimen_Log_Guard const guard(counter);
+
+		auto const fams
+		=	sgm::Plait( ints, sgm::Morph(sgm::Countable<int>(3), make_f) )
+			.	construct<  std::vector< sgm::Family<int, Specimen> >  >();
+
+		H2U_ASSERT
+		(	fams.size() == 3 && std::get<0>(fams[2]) == 3 && std::get<1>(fams[2]) == Specimen(2)
+		);
+	}
+
+	H2U_ASSERT(counter.copies == 0);
+
+	{
+		auto const fams
+		=	sgm::Plait( ints, sgm::Morph(sgm::Countable<int>(3), make_ptr_f) )
+			.	construct<   std::vector<  sgm::Family< int, std::unique_ptr<int> >  >   >();
+
+		H2U_ASSERT( fams.size() == 3 && *std::get<1>(fams[1]) == 1 );
+	}
+}
+
+
+static void Plait_Value_Type_Test()
+{
+	std::vector<int> ints{1, 2, 3};
+	std::vector<Specimen> specimens{Specimen(4), Specimen(5), Specimen(6)};
+
+	auto plait = sgm::Plait(ints, specimens);
+
+	using plait_t = decltype(plait);
+	using value_t = sgm::Family<int, Specimen>;
+
+	H2U_ASSERT
+	(	sgm::is_Same<plait_t::value_type, value_t>::value
+	&&	sgm::is_Same< std::iterator_traits<plait_t::iterator>::value_type, value_t >::value
+	&&	sgm::is_Same< std::iterator_traits<plait_t::const_iterator>::value_type, value_t >::value
+	);
+
+	{
+		auto arr = plait.eval<sgm::None>();
+
+		std::get<1>(arr[0]) = Specimen(-4);
+
+		H2U_ASSERT
+		(	arr.size() == 3 && std::get<0>(arr[2]) == 3 && std::get<1>(arr[2]) == Specimen(6)
+		&&	std::get<1>(arr[0]) == Specimen(-4) && specimens[0] == Specimen(4)
+		);
+	}
+	{
+		auto const arr = sgm::Plait( std::vector<Specimen>(specimens), ints ).eval<sgm::None>();
+
+		H2U_ASSERT
+		(	arr.size() == 3 && std::get<0>(arr[1]) == Specimen(5) && std::get<1>(arr[1]) == 2
+		);
+	}
+	{
+		auto const arr = sgm::cPlait(ints, specimens).eval< sgm::Fork_and_Join_Flag<2> >();
+
+		H2U_ASSERT
+		(	arr.size() == 3 && std::get<0>(arr[2]) == 3 && std::get<1>(arr[2]) == Specimen(6)
+		);
+	}
+}
 //========//========//========//========//=======#//========//========//========//========//=======#
 
 
@@ -384,4 +788,14 @@ H2U_HOW2USE_TESTS(sgm::test::Test_, High_Templar, /**/)
 ,	::Fold_Test
 ,	::Plait_Test
 ,	::Construct_Test
+,	::Iterator_Reference_Test
+,	::Count_iterator_Value_Test
+,	::Plait_Length_Mismatch_Test
+,	::Plait_Constness_Test
+,	::Plait_Random_Access_Test
+,	::Plait_Copy_Test
+,	::Filter_Const_Function_Test
+,	::Construct_Move_Test
+,	::Plait_Value_Component_Test
+,	::Plait_Value_Type_Test
 };

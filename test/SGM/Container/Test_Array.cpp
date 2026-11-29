@@ -8,11 +8,58 @@
 #include "Test_Array.hpp"
 #include <vector>
 #include <chrono>
+#include <new>
 
 
 using h2u::Specimen;
 using h2u::Are_Equivalent_Ranges;
 using h2u::Are_All_Equivalent_to;
+
+
+class Throwing_Allocator
+: public sgm::Allocator<Specimen>{
+public:
+	struct Ledger{
+		bool is_exhausted = false;
+		int live_blocks = 0;
+	};
+
+
+	Throwing_Allocator(Ledger &ledger) : Allocator<Specimen>(), _pledger(&ledger){}
+
+
+	using value_type = Specimen;
+	using pointer = value_type *;
+	using const_pointer = value_type const *;
+	using void_pointer = void *;
+	using const_void_pointer = void const *;
+	using size_type = std::size_t;
+	using difference_type = std::ptrdiff_t;
+
+
+	auto allocate(size_type n) const->pointer{
+		if(_pledger->is_exhausted){
+			throw std::bad_alloc{};
+		}
+
+		pointer const p = Allocator<Specimen>::allocate(n);
+
+		++_pledger->live_blocks;
+
+		return p;
+	}
+
+	auto deallocate(pointer p, size_type n) const noexcept->void{
+		if(p != nullptr){
+			--_pledger->live_blocks;
+		}
+
+		Allocator<Specimen>::deallocate(p, n);
+	}
+
+private:
+	Ledger *_pledger;
+};
 
 
 static void intro()
@@ -50,6 +97,8 @@ struct Dynamic : sgm::Unconstructible
 	static void Move_Construction();
 	static void Construction_from_immutable_elements();
 	static void Assignment();
+	static void Copy_Assignment_into_smaller_capacity();
+	static void Failed_Copy_Assignment_keeps_target();
 	static void Move_Assignment();
 	static void Clear_and_Destruction();
 	static void Element();
@@ -198,14 +247,23 @@ void Static::Move_Assignment()
 
 void Static::Destruction()
 {
-	sgm::Array<Specimen, 3> arr1{Specimen(2), Specimen(4), Specimen(6)};
-	
-	arr1.~Array();
-	
-	H2U_ASSERT
-	(	arr1.size() != 0
-	&&	Are_All_Equivalent_to(arr1, Specimen::State::DESTRUCTION)
-	); 
+	struct Dtor_Counter : h2u::Specimen_Logger
+	{
+		int count = 0;
+
+		void log(std::wstring const& msg) override{  if(msg == L"destruction")  ++count;  }
+	}
+	counter;
+
+	Specimen const a(2), b(4), c(6);
+
+	{
+		h2u::Specimen_Log_Guard const guard(counter);
+
+		sgm::Array<Specimen, 3> const arr1{a, b, c};
+	}
+
+	H2U_ASSERT( counter.count == 3 );
 }
 
 
@@ -434,6 +492,99 @@ void Dynamic::Assignment()
 }
 
 
+void Dynamic::Copy_Assignment_into_smaller_capacity()
+{
+	struct Lifetime_Counter
+	: h2u::Specimen_Logger{
+		int constructions = 0;
+		int destructions = 0;
+		int assignments = 0;
+
+
+		void log(std::wstring const &msg) override{
+			if(msg == L"destruction"){
+				++destructions;
+			}
+			else if(msg == L"copy_assignment" || msg == L"move_assignment"){
+				++assignments;
+			}
+			else{
+				++constructions;
+			}
+		}
+	}  
+		counter
+	;
+
+	{
+		h2u::Specimen_Log_Guard const guard(counter);
+
+		sgm::Array<Specimen>  
+			arr1{ Specimen(1), Specimen(3) },
+			arr2{ Specimen(2), Specimen(4), Specimen(6), Specimen(8) }
+		;
+
+		int const  
+			constructions_before = counter.constructions,
+			destructions_before = counter.destructions,
+			assignments_before = counter.assignments
+		;
+
+		arr1 = arr2;
+
+		H2U_ASSERT(
+			Are_Equivalent_Ranges(arr1, arr2)
+			&& Are_All_Equivalent_to(arr1, Specimen::State::COPY_CONSTRUCTION)
+			&& arr1.capacity() == 4 && arr1.size() == 4
+			&& counter.constructions - constructions_before == 4
+			&& counter.destructions - destructions_before == 2
+			&& counter.assignments == assignments_before
+		);
+	}
+
+	H2U_ASSERT(counter.constructions == counter.destructions);
+}
+
+
+void Dynamic::Failed_Copy_Assignment_keeps_target()
+{
+	Throwing_Allocator::Ledger ledger;
+
+	{
+		auto  
+			arr1 = sgm::Array<Specimen>::by( Throwing_Allocator(ledger), size_t(2) ),
+			arr2 = sgm::Array<Specimen>::by( Throwing_Allocator(ledger), size_t(4) )
+		;
+
+		arr1 >> Specimen(1) >> Specimen(3);
+		arr2 >> Specimen(2) >> Specimen(4) >> Specimen(6) >> Specimen(8);
+
+		Specimen const * const data_before = arr1.cdata();
+		bool has_thrown = false;
+
+		ledger.is_exhausted = true;
+
+		try{
+			arr1 = arr2;
+		}
+		catch(std::bad_alloc const &){
+			has_thrown = true;
+		}
+
+		ledger.is_exhausted = false;
+
+		H2U_ASSERT(
+			arr1.cdata() == data_before && arr1.capacity() == 2 && arr1.size() == 2
+			&& arr1[0] == Specimen(1) && arr1[1] == Specimen(3)
+			&& Are_All_Equivalent_to(arr1, Specimen::State::MOVE_CONSTRUCTION)
+			&& ledger.live_blocks == 2 && has_thrown
+		);
+	}
+
+	H2U_ASSERT(ledger.live_blocks == 0);
+}
+
+
 void Dynamic::Move_Assignment()
 {
 	sgm::Array<Specimen> arr1(10), arr2(6);
@@ -460,14 +611,12 @@ void Dynamic::Move_Assignment()
 
 void Dynamic::Clear_and_Destruction()
 {
-	sgm::Array<Specimen> 
-		arr1{Specimen(2), Specimen(4), Specimen(6), Specimen(8)}, arr2 = arr1;
+	sgm::Array<Specimen> arr1{Specimen(2), Specimen(4), Specimen(6), Specimen(8)};
 
-	arr1.clear(),  arr2.~Array();
+	arr1.clear();
 
 	H2U_ASSERT
 	(	arr1.size() == 0 && arr1.is_empty() && arr1.capacity() == 4 && !arr1.is_null()
-	&&	arr2.size() == 0 && arr2.is_empty() && arr2.capacity() == 0 && arr2.is_null()
 	);
 }
 
@@ -940,6 +1089,8 @@ H2U_HOW2USE_TESTS(sgm::test::Test_, Array, /**/)
 ,	::Dynamic::Move_Construction
 ,	::Dynamic::Construction_from_immutable_elements
 ,	::Dynamic::Assignment
+,	::Dynamic::Copy_Assignment_into_smaller_capacity
+,	::Dynamic::Failed_Copy_Assignment_keeps_target
 ,	::Dynamic::Move_Assignment
 ,	::Dynamic::Clear_and_Destruction
 ,	::Dynamic::Element

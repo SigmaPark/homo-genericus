@@ -128,6 +128,55 @@ static void iterator_Wrapper_Test()
 	,	""
 	);
 }
+
+
+static void Move_iterator_Std_Container_Test()
+{
+	using h2u::Specimen;
+
+	using move_vitr_t = sgm::Move_iterator< std::vector<Specimen>::iterator >;
+	using move_litr_t = sgm::Move_iterator< std::list<Specimen>::iterator >;
+	using move_fLitr_t = sgm::Move_iterator< std::forward_list<Specimen>::iterator >;
+
+	H2U_ASSERT
+	(	std::is_constructible< std::vector<Specimen>, move_vitr_t, move_vitr_t >::value
+	&&	std::is_constructible< std::vector<Specimen>, move_litr_t, move_litr_t >::value
+	&&	std::is_constructible< std::vector<Specimen>, move_fLitr_t, move_fLitr_t >::value
+	&&	std::is_constructible< std::list<Specimen>, move_vitr_t, move_vitr_t >::value
+	);
+
+	{
+		std::vector<Specimen> src{Specimen(1), Specimen(2), Specimen(3)};
+
+		auto const vec = sgm::iterable_cast< std::vector<Specimen> >( sgm::Move(src) );
+
+		H2U_ASSERT
+		(	h2u::Are_Equivalent_Ranges( vec, std::initializer_list<int>{1, 2, 3} )
+		&&	h2u::Are_All_Equivalent_to(vec, Specimen::State::MOVE_CONSTRUCTION)
+		&&	h2u::Are_All_Equivalent_to(src, Specimen::State::MOVE_AWAY)
+		);
+	}
+
+	using move_cvitr_t = sgm::Move_iterator< std::vector<Specimen>::const_iterator >;
+
+	H2U_ASSERT
+	(	sgm::is_Same< decltype(*sgm::Mock<move_cvitr_t const&>()), Specimen const&& >::value
+	&&	sgm::is_Same< std::iterator_traits<move_cvitr_t>::reference, Specimen const&& >::value
+	&&	sgm::is_Same< decltype(*sgm::Mock<move_vitr_t const&>()), Specimen&& >::value
+	);
+
+	{
+		std::vector<Specimen> const csrc{Specimen(4), Specimen(5)};
+
+		auto const vec = sgm::iterable_cast< std::vector<Specimen> >( sgm::Move(csrc) );
+
+		H2U_ASSERT
+		(	h2u::Are_Equivalent_Ranges( vec, std::initializer_list<int>{4, 5} )
+		&&	h2u::Are_All_Equivalent_to(vec, Specimen::State::COPY_CONSTRUCTION)
+		&&	h2u::Are_All_Equivalent_to(csrc, Specimen::State::COPY_CONSTRUCTION)
+		);
+	}
+}
 //========//========//========//========//=======#//========//========//========//========//=======#
 
 
@@ -137,4 +186,5 @@ H2U_HOW2USE_TESTS(sgm::test::Test_, iterable, /**/)
 ,	::Reverse_iterator_Test
 ,	::Size_Test
 ,	::iterator_Wrapper_Test
+,	::Move_iterator_Std_Container_Test
 };
