@@ -164,6 +164,18 @@ static void Move_iterator_Std_Container_Test()
 	&&	sgm::is_Same< std::iterator_traits<move_cvitr_t>::reference, Specimen const&& >::value
 	&&	sgm::is_Same< decltype(*sgm::Mock<move_vitr_t const&>()), Specimen&& >::value
 	);
+
+	{
+		std::vector<Specimen> const csrc{Specimen(4), Specimen(5)};
+
+		auto const vec = sgm::iterable_cast< std::vector<Specimen> >( sgm::Move(csrc) );
+
+		H2U_ASSERT
+		(	h2u::Are_Equivalent_Ranges( vec, std::initializer_list<int>{4, 5} )
+		&&	h2u::Are_All_Equivalent_to(vec, Specimen::State::COPY_CONSTRUCTION)
+		&&	h2u::Are_All_Equivalent_to(csrc, Specimen::State::COPY_CONSTRUCTION)
+		);
+	}
 }
 //========//========//========//========//=======#//========//========//========//========//=======#
 

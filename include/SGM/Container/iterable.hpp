@@ -489,7 +489,7 @@ public:
 	using reference
 	=	Selective_t
 		<	is_Lvalue_Reference< decltype(*Mock<ITR const&>()) >::value
-		,	value_type&&
+		,	Referenceless_t< decltype(*Mock<ITR const&>()) >&&
 		,	decltype(*Mock<ITR const&>())
 		>;
 
