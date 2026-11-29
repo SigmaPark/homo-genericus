@@ -499,6 +499,45 @@ static void Plait_Length_Mismatch_Test()
 	);
 #endif
 }
+
+
+static void Plait_Constness_Test()
+{
+	using sgm::Family;
+
+	auto make_f = [](int x)-> Specimen{  return x;  };
+
+	std::vector<int> ints{1, 2, 3};
+	std::vector<Specimen> specimens{Specimen(4), Specimen(5), Specimen(6)};
+
+	auto const cplait = sgm::cPlait(ints, specimens);
+	auto const plait = sgm::Plait(ints, specimens);
+	auto mplait = sgm::Plait(ints, specimens);
+
+	auto const value_plait 
+	=	sgm::cPlait( ints, sgm::Morph(sgm::Countable<int>(3), make_f), sgm::Countable<int>(3) );
+
+	using int_citr_t = std::vector<int>::const_iterator;
+	using specimen_citr_t = std::vector<Specimen>::const_iterator;
+	using citr_fam_t = Family<int_citr_t, specimen_citr_t>;
+
+	H2U_ASSERT
+	(	sgm::is_Same<decltype(cplait.begin()._itr_fam), citr_fam_t>::value
+	&&	sgm::is_Same<decltype(plait.begin()._itr_fam), citr_fam_t>::value
+	&&	sgm::is_Same<decltype(mplait.cbegin()._itr_fam), citr_fam_t>::value
+	);
+
+	H2U_ASSERT
+	(	sgm::is_Same< decltype(*cplait.begin()), Family<int const&, Specimen const&> >::value
+	&&	sgm::is_Same< decltype(*plait.begin()), Family<int const&, Specimen const&> >::value
+	&&	sgm::is_Same< decltype(*mplait.cbegin()), Family<int const&, Specimen const&> >::value
+	&&	sgm::is_Same< decltype(*mplait.begin()), Family<int&, Specimen&> >::value
+	);
+
+	H2U_ASSERT
+	(	sgm::is_Same< decltype(*value_plait.begin()), Family<int const&, Specimen, int> >::value
+	);
+}
 //========//========//========//========//=======#//========//========//========//========//=======#
 
 
@@ -513,4 +552,5 @@ H2U_HOW2USE_TESTS(sgm::test::Test_, High_Templar, /**/)
 ,	::Iterator_Reference_Test
 ,	::Count_iterator_Value_Test
 ,	::Plait_Length_Mismatch_Test
+,	::Plait_Constness_Test
 };
