@@ -124,7 +124,11 @@ namespace sgm
 
 
 		template<class T, bool TRY_MUTABLE>
-		using _Try_Mutable_t = Selective_t<TRY_MUTABLE, T, T const>;
+		using _Try_Mutable_t 
+		=	Selective_t
+			<	TRY_MUTABLE, T
+			,	Selective_t< is_Lvalue_Reference<T>::value, Referenceless_t<T> const&, T const >
+			>;
 
 		template<bool TRY_MUTABLE, class T>
 		static auto Try_Mut_if(T& t) noexcept-> _Try_Mutable_t<T, TRY_MUTABLE>&{  return t;  }
@@ -1070,7 +1074,11 @@ namespace sgm
 		{
 		private:	
 			template<class T>
-			using _member_t = Alephless_t< ht::_Try_Mutable_t<T, TRY_MUTABLE> >;
+			using _member_t 
+			=	Selective_t
+				<	is_Lvalue_Reference<T>::value
+				,	ht::_Try_Mutable_t<T, TRY_MUTABLE>, Alephless_t<T>
+				>;
 
 			template<class...ITRS> /* Declaration Only */
 			static auto _res(Family<ITRS...>)
@@ -1161,6 +1169,13 @@ namespace sgm
 		}
 
 
+		template<bool TRY_MUTABLE, class RG>
+		static auto Try_Mut_Range(RG& rg) noexcept-> ht::_Try_Mutable_t<RG, TRY_MUTABLE>&
+		{
+			return rg;
+		}
+
+
 		template
 		<	class RG_FAM, bool TRY_MUTABLE, bool IS_FORWARD, bool IS_BEGIN
 		,	size_t N = std::tuple_size< Decay_t<RG_FAM> >::value, bool = N != 0
@@ -1204,7 +1219,8 @@ namespace sgm
 			{
 				return
 				Boundary< Family<RGS...>, TRY_MUTABLE, true, true, N-1 >::calc
-				(	rg_fam, Begin( std::get<N-1>(rg_fam) ), Forward<ITRS>(itrs)...
+				(	rg_fam, Begin( Try_Mut_Range<TRY_MUTABLE>(std::get<N-1>(rg_fam)) )
+				,	Forward<ITRS>(itrs)...
 				);
 			}
 		};
@@ -1220,7 +1236,8 @@ namespace sgm
 			{
 				return
 				Boundary< Family<RGS...>, TRY_MUTABLE, true, false, N-1 >::calc
-				(	rg_fam, End( std::get<N-1>(rg_fam) ), Forward<ITRS>(itrs)...
+				(	rg_fam, End( Try_Mut_Range<TRY_MUTABLE>(std::get<N-1>(rg_fam)) )
+				,	Forward<ITRS>(itrs)...
 				);
 			}
 		};
@@ -1236,7 +1253,8 @@ namespace sgm
 			{
 				return
 				Boundary< Family<RGS...>, TRY_MUTABLE, false, true, N-1 >::calc
-				(	rg_fam, rBegin( std::get<N-1>(rg_fam) ), Forward<ITRS>(itrs)...
+				(	rg_fam, rBegin( Try_Mut_Range<TRY_MUTABLE>(std::get<N-1>(rg_fam)) )
+				,	Forward<ITRS>(itrs)...
 				);
 			}
 		};
@@ -1252,7 +1270,8 @@ namespace sgm
 			{
 				return
 				Boundary< Family<RGS...>, TRY_MUTABLE, false, false, N-1 >::calc
-				(	rg_fam, rEnd( std::get<N-1>(rg_fam) ), Forward<ITRS>(itrs)...
+				(	rg_fam, rEnd( Try_Mut_Range<TRY_MUTABLE>(std::get<N-1>(rg_fam)) )
+				,	Forward<ITRS>(itrs)...
 				);
 			}
 		};
