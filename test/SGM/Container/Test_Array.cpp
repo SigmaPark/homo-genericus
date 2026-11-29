@@ -206,15 +206,15 @@ void Static::Destruction()
 	}
 	counter;
 
-	Specimen const a(2), b(4), c(6);   // created outside the guard: their destruction is not counted
+	Specimen const a(2), b(4), c(6);
 
 	{
 		h2u::Specimen_Log_Guard const guard(counter);
 
-		sgm::Array<Specimen, 3> const arr1{a, b, c};   // 3 elements copy-constructed
-	}   // arr1 leaves scope here: its 3 elements are destroyed automatically (no explicit destructor call)
+		sgm::Array<Specimen, 3> const arr1{a, b, c};
+	}
 
-	H2U_ASSERT( counter.count == 3 );   // the destructor destroyed every element
+	H2U_ASSERT( counter.count == 3 );
 }
 
 
