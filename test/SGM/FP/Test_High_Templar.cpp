@@ -701,6 +701,39 @@ static void Construct_Move_Test()
 		);
 	}
 }
+
+
+static void Plait_Value_Component_Test()
+{
+	auto make_f = [](int x)-> Specimen{  return x;  };
+	auto make_ptr_f = [](int x)-> std::unique_ptr<int>{  return std::make_unique<int>(x);  };
+
+	std::vector<int> const ints{1, 2, 3};
+
+	::Specimen_Copy_Counter counter;
+
+	{
+		h2u::Specimen_Log_Guard const guard(counter);
+
+		auto const fams
+		=	sgm::Plait( ints, sgm::Morph(sgm::Countable<int>(3), make_f) )
+			.	construct<  std::vector< sgm::Family<int, Specimen> >  >();
+
+		H2U_ASSERT
+		(	fams.size() == 3 && std::get<0>(fams[2]) == 3 && std::get<1>(fams[2]) == Specimen(2)
+		);
+	}
+
+	H2U_ASSERT(counter.copies == 0);
+
+	{
+		auto const fams
+		=	sgm::Plait( ints, sgm::Morph(sgm::Countable<int>(3), make_ptr_f) )
+			.	construct<   std::vector<  sgm::Family< int, std::unique_ptr<int> >  >   >();
+
+		H2U_ASSERT( fams.size() == 3 && *std::get<1>(fams[1]) == 1 );
+	}
+}
 //========//========//========//========//=======#//========//========//========//========//=======#
 
 
@@ -720,4 +753,5 @@ H2U_HOW2USE_TESTS(sgm::test::Test_, High_Templar, /**/)
 ,	::Plait_Copy_Test
 ,	::Filter_Const_Function_Test
 ,	::Construct_Move_Test
+,	::Plait_Value_Component_Test
 };
