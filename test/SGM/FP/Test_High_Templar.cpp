@@ -39,6 +39,21 @@ public:
 private:
 	int* _pcount;
 };
+
+
+class Specimen_Copy_Counter : public h2u::Specimen_Logger
+{
+public:
+	int copies = 0;
+
+	void log(std::wstring const& log_message) override
+	{
+		if(log_message == L"copy_construction" || log_message == L"copy_assignment")
+		{
+			++copies;
+		}
+	}
+};
 //--------//--------//--------//--------//-------#//--------//--------//--------//--------//-------#
 
 
@@ -622,6 +637,41 @@ static void Filter_Const_Function_Test()
 
 	H2U_ASSERT(  sum == 9 && rsum == 531 && vec == std::vector<int>{1, 3, 5}  );
 }
+
+
+static void Construct_Move_Test()
+{
+	auto is_odd_f = [](Specimen const& s)-> bool{  return s.value() % 2 == 1;  };
+
+	std::vector<Specimen> owned{Specimen(1), Specimen(2), Specimen(3)}, borrowed = owned;
+
+	::Specimen_Copy_Counter counter;
+
+	{
+		h2u::Specimen_Log_Guard const guard(counter);
+
+		auto const filtered
+		=	sgm::Filter( sgm::Move(owned), is_odd_f ).construct< std::vector<Specimen> >();
+
+		H2U_ASSERT(  Are_Equivalent_Ranges( filtered, std::initializer_list<int>{1, 3} )  );
+	}
+
+	H2U_ASSERT(counter.copies == 0);
+
+	{
+		auto const filtered
+		=	sgm::Filter(borrowed, is_odd_f).construct< std::vector<Specimen> >();
+
+		H2U_ASSERT
+		(	Are_Equivalent_Ranges( filtered, std::initializer_list<int>{1, 3} )
+		&&	Are_Equivalent_Ranges( borrowed, std::initializer_list<int>{1, 2, 3} )
+		&&	h2u::Are_All_True
+			(	borrowed
+			,	[](Specimen const& s)-> bool{  return s != Specimen::State::MOVE_AWAY;  }
+			)
+		);
+	}
+}
 //========//========//========//========//=======#//========//========//========//========//=======#
 
 
@@ -640,4 +690,5 @@ H2U_HOW2USE_TESTS(sgm::test::Test_, High_Templar, /**/)
 ,	::Plait_Random_Access_Test
 ,	::Plait_Copy_Test
 ,	::Filter_Const_Function_Test
+,	::Construct_Move_Test
 };
