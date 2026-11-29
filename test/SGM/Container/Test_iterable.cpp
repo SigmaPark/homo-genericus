@@ -128,6 +128,23 @@ static void iterator_Wrapper_Test()
 	,	""
 	);
 }
+
+
+static void Move_iterator_Std_Container_Test()
+{
+	using h2u::Specimen;
+
+	using move_vitr_t = sgm::Move_iterator< std::vector<Specimen>::iterator >;
+	using move_litr_t = sgm::Move_iterator< std::list<Specimen>::iterator >;
+	using move_fLitr_t = sgm::Move_iterator< std::forward_list<Specimen>::iterator >;
+
+	H2U_ASSERT
+	(	std::is_constructible< std::vector<Specimen>, move_vitr_t, move_vitr_t >::value
+	&&	std::is_constructible< std::vector<Specimen>, move_litr_t, move_litr_t >::value
+	&&	std::is_constructible< std::vector<Specimen>, move_fLitr_t, move_fLitr_t >::value
+	&&	std::is_constructible< std::list<Specimen>, move_vitr_t, move_vitr_t >::value
+	);
+}
 //========//========//========//========//=======#//========//========//========//========//=======#
 
 
@@ -137,4 +154,5 @@ H2U_HOW2USE_TESTS(sgm::test::Test_, iterable, /**/)
 ,	::Reverse_iterator_Test
 ,	::Size_Test
 ,	::iterator_Wrapper_Test
+,	::Move_iterator_Std_Container_Test
 };
