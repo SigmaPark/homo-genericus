@@ -1122,6 +1122,13 @@ namespace sgm
 		};
 
 
+		template<class FAM>
+		struct Decayed_Family;
+
+		template<class...TYPES>
+		struct Decayed_Family< Family<TYPES...> > : As_type_itself< Family< Decay_t<TYPES>... > >{};
+
+
 		template<size_t N, bool IS_PLUS_DIR, class PLT_ITR>
 		static auto Step(PLT_ITR& plt_itr)-> Enable_if_t<N==0, PLT_ITR&>
 		{
@@ -1573,7 +1580,7 @@ namespace std
 				>
 			>;
 
-		using value_type = _deref_t;
+		using value_type = typename sgm::_ht_Plait_detail::Decayed_Family<_deref_t>::type;
 		using difference_type = ptrdiff_t;
 		using pointer = typename sgm::ht::_Pointer_Proxy<_deref_t>::type;
 		using reference = _deref_t;
@@ -1602,7 +1609,8 @@ public:
 	using const_reverse_iterator
 	=	typename _ht_Plait_detail::Boundary< Family<RGS...>, false, false, true >::res_t;
 
-	using value_type = Decay_t< decltype(*Mock<const_iterator>()) >;
+	using value_type 
+	=	typename _ht_Plait_detail::Decayed_Family< decltype(*Mock<const_iterator>()) >::type;
 
 
 	template
@@ -1662,8 +1670,10 @@ public:
 
 
 	template<class FNJ_FLAG>
-	auto eval() const
-	->	Array<value_type>{  return _Array_Evaluation<FNJ_FLAG>::calc(*this);  }
+	auto eval() const-> Array<value_type>
+	{
+		return _Array_Evaluation<FNJ_FLAG>::template calc<cPlait_Range const&, value_type>(*this);
+	}
 
 	operator Array<value_type>() const{  return eval();  }
 
@@ -1732,7 +1742,7 @@ public:
 	template<class FNJ_FLAG>
 	auto eval() const-> Array< typename cPlait_Range<RGS...>::value_type >
 	{
-		return _Array_Evaluation<FNJ_FLAG>::calc(*this);  
+		return _Array_Evaluation<FNJ_FLAG>::template calc<Plait_Range const&, value_type>(*this);
 	}
 
 	operator Array< typename cPlait_Range<RGS...>::value_type >() const{  return eval();  }

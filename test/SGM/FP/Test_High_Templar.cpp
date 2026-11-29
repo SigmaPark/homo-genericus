@@ -751,6 +751,31 @@ static void Plait_Value_Type_Test()
 	&&	sgm::is_Same< std::iterator_traits<plait_t::iterator>::value_type, value_t >::value
 	&&	sgm::is_Same< std::iterator_traits<plait_t::const_iterator>::value_type, value_t >::value
 	);
+
+	{
+		auto arr = plait.eval<sgm::None>();
+
+		std::get<1>(arr[0]) = Specimen(-4);
+
+		H2U_ASSERT
+		(	arr.size() == 3 && std::get<0>(arr[2]) == 3 && std::get<1>(arr[2]) == Specimen(6)
+		&&	std::get<1>(arr[0]) == Specimen(-4) && specimens[0] == Specimen(4)
+		);
+	}
+	{
+		auto const arr = sgm::Plait( std::vector<Specimen>(specimens), ints ).eval<sgm::None>();
+
+		H2U_ASSERT
+		(	arr.size() == 3 && std::get<0>(arr[1]) == Specimen(5) && std::get<1>(arr[1]) == 2
+		);
+	}
+	{
+		auto const arr = sgm::cPlait(ints, specimens).eval< sgm::Fork_and_Join_Flag<2> >();
+
+		H2U_ASSERT
+		(	arr.size() == 3 && std::get<0>(arr[2]) == 3 && std::get<1>(arr[2]) == Specimen(6)
+		);
+	}
 }
 //========//========//========//========//=======#//========//========//========//========//=======#
 
