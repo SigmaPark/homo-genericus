@@ -1188,6 +1188,21 @@ namespace sgm
 		}
 
 
+		template<size_t IDX = 0, class FAM>
+		static auto All_Differ(FAM const&, FAM const&)
+		->	Enable_if_t< IDX == std::tuple_size<FAM>::value, bool >{  return true;  }
+
+		template<size_t IDX = 0, class FAM>
+		static auto All_Differ(FAM const& fam0, FAM const& fam1)
+		->	Enable_if_t< IDX != std::tuple_size<FAM>::value, bool >
+		{
+			return
+			(	std::get<IDX>(fam0) != std::get<IDX>(fam1)
+			&&	All_Differ<IDX+1>(fam0, fam1)
+			);
+		}
+
+
 		template<class RG, class...RGS>
 		static auto Range_Size(Family<RGS...> const& rg_fam)
 		->	Enable_if_t< is_None<RG>::value, size_t >
@@ -1366,21 +1381,6 @@ namespace sgm
 			return _Have_same_sizes( fam, args..., std::get<sizeof...(ARGS)>(fam) );
 		}
 
-
-		template<size_t IDX = 0, class FAM>
-		static auto _Have_different_itrs(FAM const&, FAM const&)
-		->	Enable_if_t< IDX == std::tuple_size<FAM>::value, bool >{  return true;  }
-
-		template<size_t IDX = 0, class FAM>
-		static auto _Have_different_itrs(FAM const& fam0, FAM const& fam1)
-		->	Enable_if_t< IDX != std::tuple_size<FAM>::value, bool >
-		{
-			return 
-			(	std::get<IDX>(fam0) != std::get<IDX>(fam1)
-			&&	_Have_different_itrs<IDX+1>(fam0, fam1)
-			);
-		}
-
 	}
 }
 //--------//--------//--------//--------//-------#//--------//--------//--------//--------//-------#
@@ -1422,7 +1422,7 @@ public:
 	{
 		//assert( sgm::_ht_debug::_Have_different_itrs(this->_itr_fam, zi._itr_fam) );
 
-		return sgm::_ht_debug::_Have_different_itrs(this->_itr_fam, zi._itr_fam);  
+		return _ht_Plait_detail::All_Differ(this->_itr_fam, zi._itr_fam);
 	}
 
 	auto operator==(_self_t const zi) const noexcept-> bool{  return !(*this != zi);  }
