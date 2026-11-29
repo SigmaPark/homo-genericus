@@ -530,7 +530,7 @@ namespace std
 		using value_type = sgm::Decay_t<_deref_t>;
 		using difference_type = ptrdiff_t;
 		using pointer = typename sgm::ht::_Pointer_Proxy<_deref_t>::type;
-		using reference = _deref_t&&;
+		using reference = _deref_t;
 	};
 
 }
@@ -725,7 +725,7 @@ namespace std
 		using value_type = sgm::Decay_t<_deref_t>;
 		using difference_type = ptrdiff_t;
 		using pointer = typename sgm::ht::_Pointer_Proxy<_deref_t>::type;
-		using reference = _deref_t&&;
+		using reference = _deref_t;
 	};
 
 }
@@ -1508,7 +1508,7 @@ namespace std
 		using value_type = _deref_t;
 		using difference_type = ptrdiff_t;
 		using pointer = typename sgm::ht::_Pointer_Proxy<_deref_t>::type;
-		using reference = _deref_t&&;
+		using reference = _deref_t;
 	};
 
 }
