@@ -538,6 +538,34 @@ static void Plait_Constness_Test()
 	(	sgm::is_Same< decltype(*value_plait.begin()), Family<int const&, Specimen, int> >::value
 	);
 }
+
+
+static void Plait_Random_Access_Test()
+{
+	std::vector<int> const ints{1, 2, 3, 4};
+	std::vector<Specimen> const specimens{Specimen(5), Specimen(6), Specimen(7), Specimen(8)};
+
+	auto const plait = sgm::Plait(ints, specimens);
+	auto const itr = plait.begin();
+	auto const last = plait.end() - 1;
+
+	H2U_ASSERT
+	(	std::get<0>( *(itr + 2) ) == 3 && std::get<1>( *(itr + 2) ) == Specimen(7)
+	&&	std::get<0>(itr[3]) == 4 && std::get<1>(itr[3]) == Specimen(8)
+	&&	std::get<0>( *std::next(itr, 1) ) == 2
+	&&	std::get<0>(*last) == 4 && last - itr == 3
+	);
+
+	{
+		auto itr2 = itr;
+
+		itr2 += 3,  itr2 -= 1;
+
+		H2U_ASSERT( std::get<0>(*itr2) == 3 && std::get<1>(*itr2) == Specimen(7) );
+	}
+
+	H2U_ASSERT(  std::get<0>( sgm::Plait(sgm::Countable<int>(4), ints).begin()[2] ) == 2  );
+}
 //========//========//========//========//=======#//========//========//========//========//=======#
 
 
@@ -553,4 +581,5 @@ H2U_HOW2USE_TESTS(sgm::test::Test_, High_Templar, /**/)
 ,	::Count_iterator_Value_Test
 ,	::Plait_Length_Mismatch_Test
 ,	::Plait_Constness_Test
+,	::Plait_Random_Access_Test
 };

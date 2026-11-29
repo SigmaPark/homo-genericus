@@ -1119,6 +1119,13 @@ namespace sgm
 
 
 		template<size_t N, class PLT_ITR, class...ITRS>
+		static auto Next_Diff(PLT_ITR&, ptrdiff_t const, ITRS&&...itrs)
+		->	Enable_if_t<N == 0, PLT_ITR>
+		{
+			return { Family< Decay_t<ITRS>... >{Forward<ITRS>(itrs)...} };
+		}
+
+		template<size_t N, class PLT_ITR, class...ITRS>
 		static auto Next_Diff(PLT_ITR& plt_itr, ptrdiff_t const diff, ITRS&&...itrs)
 		->	Enable_if_t<N != 0, PLT_ITR>
 		{
@@ -1127,13 +1134,6 @@ namespace sgm
 			(	plt_itr, diff
 			,	std::get<N-1>(plt_itr._itr_fam) + diff, Forward<ITRS>(itrs)...
 			);
-		}
-
-		template<size_t N, class PLT_ITR, class...ITRS>
-		static auto Next_Diff(PLT_ITR&, ptrdiff_t const, ITRS&&...itrs)
-		->	Enable_if_t<N == 0, PLT_ITR>
-		{
-			return { Family< Decay_t<ITRS>... >{Forward<ITRS>(itrs)...} };
 		}
 
 
