@@ -413,6 +413,51 @@ static void Iterator_Reference_Test()
 		>::	value
 	);
 }
+
+
+static void Count_iterator_Value_Test()
+{
+	using count_itr_t = sgm::Countable<int>::iterator;
+
+	std::vector<int> const values{10, 20, 30, 40};
+
+	{
+		auto const itr = sgm::Countable<int>(5).begin();
+		auto&& n = itr[3];
+
+		H2U_ASSERT(n == 3);
+	}
+	{
+		auto const plait = sgm::Plait(sgm::Countable<std::size_t>(4), values);
+		auto itr = ++plait.begin();
+		auto const fam = *itr++;
+
+		H2U_ASSERT( std::get<0>(fam) == 1 && std::get<1>(fam) == 20 );
+	}
+	{
+		auto itr = sgm::Countable<int>(5).begin();
+		auto&& n = *itr;
+
+		++itr;
+
+		H2U_ASSERT(n == 0);
+	}
+	{
+		auto const plait = sgm::Plait(sgm::Countable<std::size_t>(4), values);
+		auto itr = plait.begin();
+		auto const fam = *itr;
+
+		++itr;
+
+		H2U_ASSERT( std::get<0>(fam) == 0 && std::get<1>(fam) == 10 );
+	}
+
+	H2U_ASSERT
+	(	sgm::is_Same< decltype(*sgm::Mock<count_itr_t const&>()), int >::value
+	&&	sgm::is_Same< decltype(sgm::Mock<count_itr_t const&>()[0]), int >::value
+	&&	sgm::is_Same< std::iterator_traits<count_itr_t>::reference, int >::value
+	);
+}
 //========//========//========//========//=======#//========//========//========//========//=======#
 
 
@@ -425,4 +470,5 @@ H2U_HOW2USE_TESTS(sgm::test::Test_, High_Templar, /**/)
 ,	::Plait_Test
 ,	::Construct_Test
 ,	::Iterator_Reference_Test
+,	::Count_iterator_Value_Test
 };
