@@ -458,6 +458,47 @@ static void Count_iterator_Value_Test()
 	&&	sgm::is_Same< std::iterator_traits<count_itr_t>::reference, int >::value
 	);
 }
+
+
+static void Plait_Length_Mismatch_Test()
+{
+#ifdef NDEBUG
+	std::vector<int> const longer{1, 2, 3, 4, 5}, shorter{10, 20, 30};
+
+	{
+		int count = 0, sum = 0;
+
+		for( auto&& [x, y] : sgm::Plait(longer, shorter) )
+		{
+			++count,  sum += x + y;
+		}
+
+		H2U_ASSERT(count == 3 && sum == 66);
+	}
+	{
+		int count = 0, sum = 0;
+
+		for( auto&& [x, y] : sgm::Plait(shorter, longer) )
+		{
+			++count,  sum += x + y;
+		}
+
+		H2U_ASSERT(count == 3 && sum == 66);
+	}
+	{
+		auto const plait = sgm::Plait(longer, shorter);
+
+		H2U_ASSERT(plait.end() - plait.begin() == 3 && plait.begin() - plait.end() == -3);
+	}
+
+	using fam_vec_t = std::vector< sgm::Family<int, int> >;
+
+	H2U_ASSERT
+	(	sgm::Plait(longer, shorter).construct<fam_vec_t>().size() == 3
+	&&	sgm::Plait(shorter, longer).construct<fam_vec_t>().size() == 3
+	);
+#endif
+}
 //========//========//========//========//=======#//========//========//========//========//=======#
 
 
@@ -471,4 +512,5 @@ H2U_HOW2USE_TESTS(sgm::test::Test_, High_Templar, /**/)
 ,	::Construct_Test
 ,	::Iterator_Reference_Test
 ,	::Count_iterator_Value_Test
+,	::Plait_Length_Mismatch_Test
 };
