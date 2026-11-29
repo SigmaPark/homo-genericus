@@ -373,6 +373,46 @@ static void Construct_Test()
 		H2U_ASSERT( Are_Equivalent_Ranges(plait_vec, answer) );
 	}
 }
+//--------//--------//--------//--------//-------#//--------//--------//--------//--------//-------#
+
+
+static void Iterator_Reference_Test()
+{
+	auto triple_f = [](int x)-> Specimen{  return 3*x;  };
+	auto is_odd_f = [](Specimen const& s)-> bool{  return s.value() % 2 == 1;  };
+
+	std::vector<int> const inputs{1, 2, 3};
+	std::vector<Specimen> const specimens{Specimen(4), Specimen(5), Specimen(6)};
+
+	auto const morph = sgm::Morph(inputs, triple_f);
+	auto const filter = sgm::Filter( sgm::Morph(inputs, triple_f), is_odd_f );
+	auto const plait = sgm::Plait(inputs, specimens);
+
+	using morph_itr_t = decltype(morph.begin());
+	using filter_itr_t = decltype(filter.begin());
+	using plait_itr_t = decltype(plait.begin());
+
+	{
+		std::reverse_iterator<morph_itr_t> const ritr( morph.end() );
+
+		H2U_ASSERT(*ritr == Specimen(9));
+	}
+	{
+		std::reverse_iterator<plait_itr_t> const ritr( plait.end() );
+
+		auto const fam = *ritr;
+
+		H2U_ASSERT( std::get<0>(fam) == 3 && std::get<1>(fam) == Specimen(6) );
+	}
+
+	H2U_ASSERT
+	(	sgm::is_Same< std::iterator_traits<morph_itr_t>::reference, Specimen >::value
+	&&	sgm::is_Same< std::iterator_traits<filter_itr_t>::reference, Specimen >::value
+	&&	sgm::is_Same
+		<	std::iterator_traits<plait_itr_t>::reference, decltype(*plait.begin())
+		>::	value
+	);
+}
 //========//========//========//========//=======#//========//========//========//========//=======#
 
 
@@ -384,4 +424,5 @@ H2U_HOW2USE_TESTS(sgm::test::Test_, High_Templar, /**/)
 ,	::Fold_Test
 ,	::Plait_Test
 ,	::Construct_Test
+,	::Iterator_Reference_Test
 };
