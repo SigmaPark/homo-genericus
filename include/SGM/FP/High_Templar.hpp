@@ -124,7 +124,11 @@ namespace sgm
 
 
 		template<class T, bool TRY_MUTABLE>
-		using _Try_Mutable_t = Selective_t<TRY_MUTABLE, T, T const>;
+		using _Try_Mutable_t 
+		=	Selective_t
+			<	TRY_MUTABLE, T
+			,	Selective_t< is_Lvalue_Reference<T>::value, Referenceless_t<T> const&, T const >
+			>;
 
 		template<bool TRY_MUTABLE, class T>
 		static auto Try_Mut_if(T& t) noexcept-> _Try_Mutable_t<T, TRY_MUTABLE>&{  return t;  }
@@ -507,6 +511,33 @@ struct sgm::is_random_access_iterator< sgm::ht::Morph_iterator<ITR, FUNC> >
 template<class ITR, class FUNC>
 struct sgm::is_bidirectional_iterator< sgm::ht::Morph_iterator<ITR, FUNC> >
 :	is_bidirectional_iterator<ITR>{};
+
+
+namespace std
+{
+	
+	template<class ITR, class FUNC, int ITR_TRAIT>
+	struct iterator_traits< sgm::ht::Morph_iterator<ITR, FUNC, ITR_TRAIT> >
+	{
+	private:
+		using _deref_t = decltype( sgm::Mock<FUNC>()(*sgm::Mock<ITR>()) );
+
+	public:
+		using iterator_category
+		=	sgm::Selective_t
+			<	ITR_TRAIT == 3, random_access_iterator_tag
+			,	sgm::Selective_t
+				<	ITR_TRAIT == 2, bidirectional_iterator_tag, forward_iterator_tag
+				>
+			>;
+
+		using value_type = sgm::Decay_t<_deref_t>;
+		using difference_type = ptrdiff_t;
+		using pointer = typename sgm::ht::_Pointer_Proxy<_deref_t>::type;
+		using reference = _deref_t;
+	};
+
+}
 //--------//--------//--------//--------//-------#//--------//--------//--------//--------//-------#
 
 
@@ -529,6 +560,8 @@ private:
 
 
 	using _func_t = Referenceless_t<FUNC>;
+
+	using _rv_self_t = Selective_t< is_Reference<RG>::value, Morph_Range const&, Morph_Range&& >;
 
 
 public:
@@ -560,6 +593,20 @@ public:
 	auto crend() const noexcept-> const_reverse_iterator{  return {rEnd(_rg), _func};  }
 	auto rend() const noexcept-> SGM_DECLTYPE_AUTO(  crend()  )
 	auto rend() noexcept-> reverse_iterator{  return {rEnd(_rg), _func};  }
+
+
+	template<class CON, class...ARGS>
+	auto construct(ARGS&&...args) const&
+	noexcept(  noexcept( iterable_cast<CON>(Mock<Morph_Range const&>(), Mock<ARGS&&>()...) )  )
+	->	CON{  return iterable_cast<CON>( *this, Forward<ARGS>(args)... );  }
+
+	template<class CON, class...ARGS>
+	auto construct(ARGS&&...args) &&
+	noexcept(  noexcept( iterable_cast<CON>(Mock<_rv_self_t>(), Mock<ARGS&&>()...) )  )
+	->	CON
+	{
+		return iterable_cast<CON>( static_cast<_rv_self_t>(*this), Forward<ARGS>(args)... );
+	}
 
 
 	template<class EVAL_FLAG = None, class ALC = _Default_Array_Allocator_t<value_type> >
@@ -678,6 +725,27 @@ private:
 //--------//--------//--------//--------//-------#//--------//--------//--------//--------//-------#
 
 
+namespace std
+{
+
+	template<class ITR, class FUNC>
+	struct iterator_traits< sgm::ht::Filter_iterator<ITR, FUNC> >
+	{
+	private:
+		using _deref_t = decltype(*sgm::Mock<ITR>());
+
+	public:
+		using iterator_category = forward_iterator_tag;
+		using value_type = sgm::Decay_t<_deref_t>;
+		using difference_type = ptrdiff_t;
+		using pointer = typename sgm::ht::_Pointer_Proxy<_deref_t>::type;
+		using reference = _deref_t;
+	};
+
+}
+//--------//--------//--------//--------//-------#//--------//--------//--------//--------//-------#
+
+
 template<class RG, class FUNC, bool TRY_MUTABLE>
 class sgm::ht::Filter_Range
 {
@@ -701,12 +769,17 @@ private:
 	template<class XITR>
 	using _filter_itr_func_t = _Filter_itr_Func<RG, FUNC, XITR>;
 
+	template<class XITR>
+	using _cfilter_itr_func_t = _Filter_itr_Func<RG, FUNC const, XITR>;
+
+	using _rv_self_t = Selective_t< is_Reference<RG>::value, Filter_Range const&, Filter_Range&& >;
+
 
 public:
 	using iterator = Filter_iterator< _xitr_t, _filter_itr_func_t<_xitr_t> >;
-	using const_iterator = Filter_iterator< _cxitr_t, _filter_itr_func_t<_cxitr_t> >;
+	using const_iterator = Filter_iterator< _cxitr_t, _cfilter_itr_func_t<_cxitr_t> >;
 	using reverse_iterator = Filter_iterator< _rxitr_t, _filter_itr_func_t<_rxitr_t> >;
-	using const_reverse_iterator = Filter_iterator< _crxitr_t, _filter_itr_func_t<_crxitr_t> >;
+	using const_reverse_iterator = Filter_iterator< _crxitr_t, _cfilter_itr_func_t<_crxitr_t> >;
 
 	using value_type = Decay_t< decltype(*Mock<_xitr_t>()) >;
 
@@ -741,6 +814,20 @@ public:
 	auto rend() noexcept-> reverse_iterator{  return {rEnd(_rg), _fritr_func(this)};  }
 
 
+	template<class CON, class...ARGS>
+	auto construct(ARGS&&...args) const&
+	noexcept(  noexcept( iterable_cast<CON>(Mock<Filter_Range const&>(), Mock<ARGS&&>()...) )  )
+	->	CON{  return iterable_cast<CON>( *this, Forward<ARGS>(args)... );  }
+
+	template<class CON, class...ARGS>
+	auto construct(ARGS&&...args) &&
+	noexcept(  noexcept( iterable_cast<CON>(Mock<_rv_self_t>(), Mock<ARGS&&>()...) )  )
+	->	CON
+	{
+		return iterable_cast<CON>( static_cast<_rv_self_t>(*this), Forward<ARGS>(args)... );
+	}
+
+
 	template< class ALC = _Default_Array_Allocator_t<value_type> >
 	auto eval(ALC&& allocator = {}) const noexcept
 	->	Array< value_type, arrSize::DYNAMIC, Decay_t<ALC> >
@@ -763,13 +850,19 @@ private:
 	FUNC _fn;
 
 
-	template<  class ME, class itr_t = Decay_t< decltype( End(Mock<ME>()._rg) ) >  >
+	template
+	<	class ME, class itr_t = Decay_t< decltype( End(Mock<ME>()._rg) ) >
+	,	class fn_t = Selective_t< is_Const<ME>::value, FUNC const, FUNC >
+	>
 	static auto _fitr_func(ME* p) noexcept
-	->	_filter_itr_func_t<itr_t>{  return {&p->_fn, End(p->_rg)};  }
+	->	_Filter_itr_Func<RG, fn_t, itr_t>{  return {&p->_fn, End(p->_rg)};  }
 
-	template<  class ME, class itr_t = Decay_t< decltype( rEnd(Mock<ME>()._rg) ) >  >
+	template
+	<	class ME, class itr_t = Decay_t< decltype( rEnd(Mock<ME>()._rg) ) >
+	,	class fn_t = Selective_t< is_Const<ME>::value, FUNC const, FUNC >
+	>
 	static auto _fritr_func(ME* p) noexcept
-	->	_filter_itr_func_t<itr_t>{  return {&p->_fn, rEnd(p->_rg)};  }
+	->	_Filter_itr_Func<RG, fn_t, itr_t>{  return {&p->_fn, rEnd(p->_rg)};  }
 };
 //--------//--------//--------//--------//-------#//--------//--------//--------//--------//-------#
 
@@ -1010,7 +1103,11 @@ namespace sgm
 		{
 		private:	
 			template<class T>
-			using _member_t = Alephless_t< ht::_Try_Mutable_t<T, TRY_MUTABLE> >;
+			using _member_t 
+			=	Selective_t
+				<	is_Lvalue_Reference<T>::value
+				,	ht::_Try_Mutable_t<T, TRY_MUTABLE>, Alephless_t<T>
+				>;
 
 			template<class...ITRS> /* Declaration Only */
 			static auto _res(Family<ITRS...>)
@@ -1023,6 +1120,13 @@ namespace sgm
 			template<class ME, class...ARGS>
 			static auto calc(ME&, ARGS&&...args)-> res_t{  return {Forward<ARGS>(args)...};  }
 		};
+
+
+		template<class FAM>
+		struct Decayed_Family;
+
+		template<class...TYPES>
+		struct Decayed_Family< Family<TYPES...> > : As_type_itself< Family< Decay_t<TYPES>... > >{};
 
 
 		template<size_t N, bool IS_PLUS_DIR, class PLT_ITR>
@@ -1051,6 +1155,13 @@ namespace sgm
 
 
 		template<size_t N, class PLT_ITR, class...ITRS>
+		static auto Next_Diff(PLT_ITR&, ptrdiff_t const, ITRS&&...itrs)
+		->	Enable_if_t<N == 0, PLT_ITR>
+		{
+			return { Family< Decay_t<ITRS>... >{Forward<ITRS>(itrs)...} };
+		}
+
+		template<size_t N, class PLT_ITR, class...ITRS>
 		static auto Next_Diff(PLT_ITR& plt_itr, ptrdiff_t const diff, ITRS&&...itrs)
 		->	Enable_if_t<N != 0, PLT_ITR>
 		{
@@ -1061,11 +1172,34 @@ namespace sgm
 			);
 		}
 
-		template<size_t N, class PLT_ITR, class...ITRS>
-		static auto Next_Diff(PLT_ITR&, ptrdiff_t const, ITRS&&...itrs)
-		->	Enable_if_t<N == 0, PLT_ITR>
+
+		template<size_t N, class FAM0, class FAM1>
+		static auto Nearest_Diff(FAM0 const& fam0, FAM1 const& fam1)
+		->	Enable_if_t<N == 1, ptrdiff_t>{  return std::get<0>(fam0) - std::get<0>(fam1);  }
+
+		template<size_t N, class FAM0, class FAM1>
+		static auto Nearest_Diff(FAM0 const& fam0, FAM1 const& fam1)
+		->	Enable_if_t<N != 1, ptrdiff_t>
 		{
-			return { Family< Decay_t<ITRS>... >{Forward<ITRS>(itrs)...} };
+			ptrdiff_t const d0 = std::get<N-1>(fam0) - std::get<N-1>(fam1);
+			ptrdiff_t const d1 = Nearest_Diff<N-1>(fam0, fam1);
+
+			return (d0 < 0 ? -d0 : d0) < (d1 < 0 ? -d1 : d1)  ?  d0  :  d1;
+		}
+
+
+		template<size_t IDX = 0, class FAM>
+		static auto All_Differ(FAM const&, FAM const&)
+		->	Enable_if_t< IDX == std::tuple_size<FAM>::value, bool >{  return true;  }
+
+		template<size_t IDX = 0, class FAM>
+		static auto All_Differ(FAM const& fam0, FAM const& fam1)
+		->	Enable_if_t< IDX != std::tuple_size<FAM>::value, bool >
+		{
+			return
+			(	std::get<IDX>(fam0) != std::get<IDX>(fam1)
+			&&	All_Differ<IDX+1>(fam0, fam1)
+			);
 		}
 
 
@@ -1083,6 +1217,13 @@ namespace sgm
 		->	Enable_if_t< !is_None<RG>::value, size_t >
 		{
 			return Size( std::get<RG>(rg_fam) );
+		}
+
+
+		template<bool TRY_MUTABLE, class RG>
+		static auto Try_Mut_Range(RG& rg) noexcept-> ht::_Try_Mutable_t<RG, TRY_MUTABLE>&
+		{
+			return rg;
 		}
 
 
@@ -1129,7 +1270,8 @@ namespace sgm
 			{
 				return
 				Boundary< Family<RGS...>, TRY_MUTABLE, true, true, N-1 >::calc
-				(	rg_fam, Begin( std::get<N-1>(rg_fam) ), Forward<ITRS>(itrs)...
+				(	rg_fam, Begin( Try_Mut_Range<TRY_MUTABLE>(std::get<N-1>(rg_fam)) )
+				,	Forward<ITRS>(itrs)...
 				);
 			}
 		};
@@ -1145,7 +1287,8 @@ namespace sgm
 			{
 				return
 				Boundary< Family<RGS...>, TRY_MUTABLE, true, false, N-1 >::calc
-				(	rg_fam, End( std::get<N-1>(rg_fam) ), Forward<ITRS>(itrs)...
+				(	rg_fam, End( Try_Mut_Range<TRY_MUTABLE>(std::get<N-1>(rg_fam)) )
+				,	Forward<ITRS>(itrs)...
 				);
 			}
 		};
@@ -1161,7 +1304,8 @@ namespace sgm
 			{
 				return
 				Boundary< Family<RGS...>, TRY_MUTABLE, false, true, N-1 >::calc
-				(	rg_fam, rBegin( std::get<N-1>(rg_fam) ), Forward<ITRS>(itrs)...
+				(	rg_fam, rBegin( Try_Mut_Range<TRY_MUTABLE>(std::get<N-1>(rg_fam)) )
+				,	Forward<ITRS>(itrs)...
 				);
 			}
 		};
@@ -1177,7 +1321,8 @@ namespace sgm
 			{
 				return
 				Boundary< Family<RGS...>, TRY_MUTABLE, false, false, N-1 >::calc
-				(	rg_fam, rEnd( std::get<N-1>(rg_fam) ), Forward<ITRS>(itrs)...
+				(	rg_fam, rEnd( Try_Mut_Range<TRY_MUTABLE>(std::get<N-1>(rg_fam)) )
+				,	Forward<ITRS>(itrs)...
 				);
 			}
 		};
@@ -1236,21 +1381,6 @@ namespace sgm
 			return _Have_same_sizes( fam, args..., std::get<sizeof...(ARGS)>(fam) );
 		}
 
-
-		template<size_t IDX = 0, class FAM>
-		static auto _Have_different_itrs(FAM const&, FAM const&)
-		->	Enable_if_t< IDX == std::tuple_size<FAM>::value, bool >{  return true;  }
-
-		template<size_t IDX = 0, class FAM>
-		static auto _Have_different_itrs(FAM const& fam0, FAM const& fam1)
-		->	Enable_if_t< IDX != std::tuple_size<FAM>::value, bool >
-		{
-			return 
-			(	std::get<IDX>(fam0) != std::get<IDX>(fam1)
-			&&	_Have_different_itrs<IDX+1>(fam0, fam1)
-			);
-		}
-
 	}
 }
 //--------//--------//--------//--------//-------#//--------//--------//--------//--------//-------#
@@ -1290,9 +1420,7 @@ public:
 
 	auto operator!=(_self_t const zi) const noexcept-> bool
 	{
-		//assert( sgm::_ht_debug::_Have_different_itrs(this->_itr_fam, zi._itr_fam) );
-
-		return std::get<0>(this->_itr_fam) != std::get<0>(zi._itr_fam);  
+		return _ht_Plait_detail::All_Differ(this->_itr_fam, zi._itr_fam);
 	}
 
 	auto operator==(_self_t const zi) const noexcept-> bool{  return !(*this != zi);  }
@@ -1397,8 +1525,13 @@ public:
 
 
 	template<class _ITR_FAM, bool M>
-	auto operator-(Plait_iterator<_ITR_FAM, M, 3> const itr) const
-	->	ptrdiff_t{  return std::get<0>(_Lv1_t::_itr_fam) - std::get<0>(itr._itr_fam);  }
+	auto operator-(Plait_iterator<_ITR_FAM, M, 3> const itr) const-> ptrdiff_t
+	{
+		return 
+		_ht_Plait_detail::Nearest_Diff<_Lv1_t::NUMBER_OF_ITERATORS>
+		(	_Lv1_t::_itr_fam, itr._itr_fam
+		);
+	}
 
 
 	template<class _ITR_FAM, bool M>
@@ -1425,6 +1558,33 @@ struct sgm::is_bidirectional_iterator<  sgm::ht::Plait_iterator< sgm::Family<ITR
 template<bool TM, class...ITRS>
 struct sgm::is_random_access_iterator<  sgm::ht::Plait_iterator< sgm::Family<ITRS...>, TM >  >
 :	ht::_Plait_iterator_Trait< is_random_access_iterator, Family<ITRS...> >{};
+
+
+namespace std
+{
+
+	template<class FAM, bool TRY_MUTABLE, int ITR_TRAIT>
+	struct iterator_traits< sgm::ht::Plait_iterator<FAM, TRY_MUTABLE, ITR_TRAIT> >
+	{
+	private:
+		using _deref_t = typename sgm::_ht_Plait_detail::Deref<FAM, TRY_MUTABLE>::res_t;
+
+	public:
+		using iterator_category
+		=	sgm::Selective_t
+			<	ITR_TRAIT == 3, random_access_iterator_tag
+			,	sgm::Selective_t
+				<	ITR_TRAIT == 2, bidirectional_iterator_tag, forward_iterator_tag
+				>
+			>;
+
+		using value_type = typename sgm::_ht_Plait_detail::Decayed_Family<_deref_t>::type;
+		using difference_type = ptrdiff_t;
+		using pointer = typename sgm::ht::_Pointer_Proxy<_deref_t>::type;
+		using reference = _deref_t;
+	};
+
+}
 //--------//--------//--------//--------//-------#//--------//--------//--------//--------//-------#
 
 
@@ -1447,10 +1607,18 @@ public:
 	using const_reverse_iterator
 	=	typename _ht_Plait_detail::Boundary< Family<RGS...>, false, false, true >::res_t;
 
-	using value_type = Decay_t< decltype(*Mock<const_iterator>()) >;
+	using value_type 
+	=	typename _ht_Plait_detail::Decayed_Family< decltype(*Mock<const_iterator>()) >::type;
 
 
-	template<class...RGS_>
+	template
+	<	class...RGS_
+	,	class 
+		=	Enable_if_t
+			<	sizeof...(RGS_) == sizeof...(RGS) 
+			&&	!is_inherited< cPlait_Range, Decay_t< First_t<RGS_...> > >::value
+			>
+	>
 	cPlait_Range(RGS_&&...rgs) noexcept(Aleph_Check<RGS_&&...>::value)
 	:	_rg_fam( Forward<RGS_>(rgs)... )
 	{
@@ -1493,9 +1661,17 @@ public:
 	auto rend() const-> SGM_DECLTYPE_AUTO(  crend()  )
 
 
+	template<class CON, class...ARGS>
+	auto construct(ARGS&&...args) const
+	noexcept(  noexcept( iterable_cast<CON>(Mock<cPlait_Range const&>(), Mock<ARGS&&>()...) )  )
+	->	CON{  return iterable_cast<CON>( *this, Forward<ARGS>(args)... );  }
+
+
 	template<class FNJ_FLAG>
-	auto eval() const
-	->	Array<value_type>{  return _Array_Evaluation<FNJ_FLAG>::calc(*this);  }
+	auto eval() const-> Array<value_type>
+	{
+		return _Array_Evaluation<FNJ_FLAG>::template calc<cPlait_Range const&, value_type>(*this);
+	}
 
 	operator Array<value_type>() const{  return eval();  }
 
@@ -1524,7 +1700,14 @@ public:
 	=	typename _ht_Plait_detail::Boundary< Family<RGS...>, true, false, true >::res_t;
 
 
-	template<class...RGS_>
+	template
+	<	class...RGS_
+	,	class 
+		=	Enable_if_t
+			<	sizeof...(RGS_) == sizeof...(RGS) 
+			&&	!is_inherited< _cplt_rg_t, Decay_t< First_t<RGS_...> > >::value
+			>
+	>
 	Plait_Range(RGS_&&...rgs) noexcept(Aleph_Check<RGS_&&...>::value)
 	:	_cplt_rg_t( Forward<RGS_>(rgs)... ){}
 
@@ -1557,7 +1740,7 @@ public:
 	template<class FNJ_FLAG>
 	auto eval() const-> Array< typename cPlait_Range<RGS...>::value_type >
 	{
-		return _Array_Evaluation<FNJ_FLAG>::calc(*this);  
+		return _Array_Evaluation<FNJ_FLAG>::template calc<Plait_Range const&, value_type>(*this);
 	}
 
 	operator Array< typename cPlait_Range<RGS...>::value_type >() const{  return eval();  }

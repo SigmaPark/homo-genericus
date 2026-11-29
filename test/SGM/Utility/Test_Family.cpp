@@ -6,6 +6,7 @@
 
 #include "SGM/Utility/Family.hpp"
 #include "Test_Family.hpp"
+#include <memory>
 
 
 using h2u::Specimen;
@@ -403,6 +404,43 @@ END_CODE_BLOCK_AND_LOAD(structured_binding_ex)
 }
 
 
+class Specimen_Copy_Counter : public h2u::Specimen_Logger
+{
+public:
+	int copies = 0;
+
+	void log(std::wstring const& log_message) override
+	{
+		if(log_message == L"copy_construction" || log_message == L"copy_assignment")
+		{
+			++copies;
+		}
+	}
+};
+
+
+static void Forwarding_Constructor()
+{
+	Specimen_Copy_Counter counter;
+
+	{
+		h2u::Specimen_Log_Guard const guard(counter);
+
+		sgm::Family<int, Specimen, Specimen> const fam(1, Specimen(2), Specimen(3));
+
+		H2U_ASSERT( std::get<0>(fam) == 1 && std::get<1>(fam) == 2 && std::get<2>(fam) == 3 );
+	}
+
+	H2U_ASSERT(counter.copies == 0);
+
+	{
+		sgm::Family< int, std::unique_ptr<int> > const fam( 1, std::make_unique<int>(2) );
+
+		H2U_ASSERT( std::get<0>(fam) == 1 && *std::get<1>(fam) == 2 );
+	}
+}
+
+
 static void outro()
 {
 	using namespace h2u;
@@ -423,5 +461,6 @@ H2U_HOW2USE_TESTS(sgm::test::Test_, Family, /**/)
 ,	::Harden_Test
 ,	::As_it_is_Test
 ,	::Structured_Binding
+,	::Forwarding_Constructor
 ,	::outro
 };

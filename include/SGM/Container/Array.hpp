@@ -485,6 +485,14 @@ private:
 		_capacity = capa,  _size = 0;
 	}
 
+	void _dealloc() noexcept
+	{
+		clear();
+		_alc.deallocate(_core.data, capacity());
+
+		_core.data = nullptr,  _capacity = 0;
+	}
+
 
 	template
 	<	class ME, class ITR, class = Enable_if_t< is_iterator<ITR>::value >
@@ -498,8 +506,12 @@ private:
 	static auto _cloning(ITR const bi, ITR const ei, size_t const len, ME& me)
 	noexcept(is_Move_iterator<ITR>::value)-> Enable_if_t<IS_ASSIGNABLE_ELEM, Array&>
 	{
-		if(me.capacity() < len)
-			me.~Array(),  me._alloc(len);
+		if(me.capacity() < len){
+			value_type * const p = me._alc.allocate(len);
+
+			me._dealloc();
+			me._core.data = p,  me._capacity = len,  me._size = 0;
+		}
 
 		auto const itrs = me._base()._copy_AMAP(bi, ei, me);
 
@@ -518,10 +530,15 @@ private:
 	static auto _cloning(ITR const bi, ITR const ei, size_t const len, ME& me)
 	noexcept(is_Move_iterator<ITR>::value)-> Enable_if_t<!IS_ASSIGNABLE_ELEM, Array&>
 	{
-		if(me.capacity() < len)
-			me.~Array(),  me._alloc(len);
-		else
+		if(me.capacity() < len){
+			value_type * const p = me._alc.allocate(len);
+
+			me._dealloc();
+			me._core.data = p,  me._capacity = len,  me._size = 0;
+		}
+		else{
 			me.clear();
+		}
 
 		return me.merge_back(bi, ei);
 	}
@@ -580,13 +597,7 @@ public:
 	}
 
 
-	~Array()
-	{  
-		clear();  
-		_alc.deallocate(_core.data, capacity());
-
-		_core.data = nullptr,  _capacity = 0;  
-	}
+	~Array(){ _dealloc(); }
 
 
 	auto operator=(Array const& arr)

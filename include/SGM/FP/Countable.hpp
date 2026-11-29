@@ -12,7 +12,8 @@
 #include <cassert>
 #include <limits>
 #include <iterator>
-#include "SGM/TMP/Type_Analysis.hpp"
+#include "SGM/Container/iterable.hpp"
+//#include "SGM/TMP/Type_Analysis.hpp"
 
 
 namespace sgm
@@ -87,7 +88,7 @@ public:
 
 	Count_iterator(T const number = std::numeric_limits<T>::max()) noexcept : _number(number){}
 
-	auto operator*() const noexcept-> T const&{  return _number;  }
+	auto operator*() const noexcept-> T{  return _number;  }
 
 	auto operator++(int) noexcept-> _itr_t
 	{  
@@ -124,7 +125,7 @@ public:
 	auto operator--() noexcept-> _itr_t&{  return *this -= 1;  }
 
 	auto operator[](ptrdiff_t const diff) const noexcept
-	->	T const&{  return *( *this + diff );  }
+	->	T{  return *( *this + diff );  }
 
 
 	auto operator==(_itr_t const itr) const noexcept-> bool{  return **this == *itr;  }
@@ -180,6 +181,13 @@ public:
 
 	auto size() const noexcept-> size_t{  return _length;  }
 
+	template<class CON, class...ARGS>
+	auto construct(ARGS&&...args) const 
+	noexcept(  noexcept( iterable_cast<CON>(Mock<Countable const&>(), Mock<ARGS&&>()...) )  )
+	->	CON
+	{
+		return iterable_cast<CON>( *this, Forward<ARGS>(args)... );
+	}
 
 private:
 	T _length, _offset;
@@ -197,7 +205,7 @@ namespace std
 		using value_type = T;
 		using difference_type = ptrdiff_t;
 		using pointer = T const*;
-		using reference = T const&;
+		using reference = T;
 	};
 
 }
