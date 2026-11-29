@@ -1420,8 +1420,6 @@ public:
 
 	auto operator!=(_self_t const zi) const noexcept-> bool
 	{
-		//assert( sgm::_ht_debug::_Have_different_itrs(this->_itr_fam, zi._itr_fam) );
-
 		return _ht_Plait_detail::All_Differ(this->_itr_fam, zi._itr_fam);
 	}
 
