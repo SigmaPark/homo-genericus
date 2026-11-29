@@ -10,6 +10,7 @@
 
 
 #include "SGM/TMP/interface_Traits.hpp"
+#include <iterator>
 
 
 namespace sgm
@@ -472,10 +473,25 @@ private:
 	using _deref_t = decltype(*Mock<ITR>());	
 
 public:
+	using iterator_category
+	=	Selective_t
+		<	is_random_access_iterator<ITR>::value, std::random_access_iterator_tag
+		,	Selective_t
+			<	is_bidirectional_iterator<ITR>::value, std::bidirectional_iterator_tag
+			,	std::forward_iterator_tag
+			>
+		>;
+
 	using value_type = _detail::value_type_or_t< ITR, Decay_t<_deref_t> >;
 	using difference_type = _detail::difference_type_or_t<ITR, ptrdiff_t>;
 	using pointer = _detail::pointer_or_t< ITR, Referenceless_t<_deref_t>* >;
-	using reference = _detail::reference_or_t< ITR, Referenceless_t<_deref_t>& >;
+
+	using reference
+	=	Selective_t
+		<	is_Lvalue_Reference< decltype(*Mock<ITR const&>()) >::value
+		,	value_type&&
+		,	decltype(*Mock<ITR const&>())
+		>;
 
 
 	Move_iterator(ITR const& itr) noexcept(  noexcept( ITR(Mock<ITR const&>()) )  )
@@ -491,11 +507,7 @@ public:
 	&&	(	is_Reference< decltype(*Mock<ITR const&>()) >::value
 		||	noexcept( value_type(Mock<value_type&&>()) )
 		)
-	)->	Selective_t
-		<	is_Lvalue_Reference< decltype(*Mock<ITR const&>()) >::value
-		,	value_type&&
-		,	decltype(*Mock<ITR const&>())
-		>
+	)->	reference
 	{  
 		return 
 		Move_if<  is_Lvalue_Reference< decltype(*Mock<ITR const&>()) >::value  >(*base()); 

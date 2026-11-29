@@ -144,6 +144,18 @@ static void Move_iterator_Std_Container_Test()
 	&&	std::is_constructible< std::vector<Specimen>, move_fLitr_t, move_fLitr_t >::value
 	&&	std::is_constructible< std::list<Specimen>, move_vitr_t, move_vitr_t >::value
 	);
+
+	{
+		std::vector<Specimen> src{Specimen(1), Specimen(2), Specimen(3)};
+
+		auto const vec = sgm::iterable_cast< std::vector<Specimen> >( sgm::Move(src) );
+
+		H2U_ASSERT
+		(	h2u::Are_Equivalent_Ranges( vec, std::initializer_list<int>{1, 2, 3} )
+		&&	h2u::Are_All_Equivalent_to(vec, Specimen::State::MOVE_CONSTRUCTION)
+		&&	h2u::Are_All_Equivalent_to(src, Specimen::State::MOVE_AWAY)
+		);
+	}
 }
 //========//========//========//========//=======#//========//========//========//========//=======#
 
